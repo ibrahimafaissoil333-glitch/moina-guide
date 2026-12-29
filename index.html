@@ -428,14 +428,13 @@ function vList(){
  var st=stats(),L=lists(),list=S.cat==='maman'?L.m:L.b;
  var cards=list.map(function(it,i){
   var on=!!S.checked[it.id],n=(S.details[it.id]||[]).length;
-  var sub=(on?'Prête':(it.custom?'Ajoutée par vous':'À préparer'))+(n?' · '+n+' détails':'');
-  var ups=S.photos[it.id]||[];
+  var ups=S.photos[it.id]||[],np=ups.length+n;
+  var sub=np?np+' produit'+(np>1?'s':'')+' ajouté'+(np>1?'s':''):(on?'Prête':(it.custom?'Ajoutée par vous':'À préparer'));
   var pic=(ups.length&&!it.photo)?'<img src="'+ups[0].src+'" alt="">':(it.photo?'<img src="'+img(it.photo)+'" alt="">':'<span class="fill" style="background:'+BG[i%5]+'">'+svg(I.plus,FG[i%5],44,1.5)+'</span>');
-  return '<div style="position:relative;background:'+(on?'#EFEAFF':'#fff')+';border-radius:24px;padding:7px 7px 12px;box-shadow:'+(on?'inset 0 0 0 2px #24163A':'none')+'">'+
-   '<button data-a="open" data-v="'+it.id+'" style="display:block;width:100%;text-align:left"><span class="sq" style="background:'+BG[i%5]+'">'+pic+'</span><span style="display:block;padding:10px 6px 0"><span class="b s14" style="display:block;line-height:1.3">'+esc(it.title)+'</span><span style="display:block;margin-top:4px;font-size:12px;font-weight:600;color:'+(on?'#4B2FB0':'#5C5070')+'">'+esc(sub)+'</span></span></button>'+
-   '<button data-a="toggle" data-v="'+it.id+'" aria-pressed="'+on+'" aria-label="'+(on?'Décocher : ':'Cocher : ')+esc(it.title)+'" style="position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;background:'+(on?'#24163A':'#fff')+';box-shadow:0 4px 12px -4px rgba(36,22,58,.35);display:flex;align-items:center;justify-content:center">'+svg(I.check,on?'#fff':'#CFC6E3',20,3)+'</button></div>';
+  return '<div style="position:relative;background:'+(on?'#EFEAFF':'#fff')+';border-radius:24px;padding:7px 7px 12px">'+
+   '<button data-a="open" data-v="'+it.id+'" style="display:block;width:100%;text-align:left"><span class="sq" style="background:'+BG[i%5]+'">'+pic+'</span><span style="display:block;padding:10px 6px 0"><span class="b s14" style="display:block;line-height:1.3">'+esc(it.title)+'</span><span style="display:block;margin-top:4px;font-size:12px;font-weight:600;color:'+(np||on?'#4B2FB0':'#5C5070')+'">'+esc(sub)+'</span></span></button></div>';
  }).join('');
- return '<div class="scroll pad safe-top v" style="padding-bottom:110px"><div class="h sb" style="min-height:48px"><h1 class="disp t32">Ma liste</h1><span class="disp t16" style="padding:8px 14px;border-radius:999px;background:#fff;color:var(--vio)">'+st.pct+'%</span></div>'+
+ return '<div class="scroll pad safe-top v" style="padding-bottom:110px"><div class="h sb" style="min-height:48px"><h1 class="disp t32">Ma liste</h1><button class="h6 h b s14" data-a="sheet" data-v="bilan" style="padding:9px 14px;border-radius:999px;background:#fff;color:var(--vio)">Mon bilan · '+st.pct+'%</button></div>'+
  '<div class="seg"><button class="'+(S.cat==='maman'?'on':'')+'" data-a="cat" data-v="maman">Pour maman · '+st.md+'/'+st.mt+'</button><button class="'+(S.cat==='bebe'?'on':'')+'" data-a="cat" data-v="bebe">Pour bébé · '+st.bd+'/'+st.bt+'</button></div>'+
  '<div class="g2">'+cards+'</div></div><button class="fab" data-a="sheet" data-v="item">'+svg(I.plus,'#fff',18,2.6)+'<span style="margin-left:8px">Ajouter</span></button>';
 }
@@ -720,6 +719,15 @@ function vSheets(){
   (S.pendingPhoto?'<div class="h" style="background:#fff;border-radius:18px;padding:8px"><img src="'+S.pendingPhoto.src+'" alt="Photo choisie" style="width:64px;height:64px;border-radius:12px;object-fit:cover;flex-shrink:0"><span class="grow"><span class="b s14" style="display:block">Photo ajoutée</span><span class="s12 mut">'+(S.pendingPhoto.bought?'Acheté':'À acheter')+(S.pendingPhoto.note?' · '+esc(S.pendingPhoto.note):'')+'</span></span><button type="button" class="ib" style="background:#FFE1D9" data-a="dropPending" aria-label="Retirer la photo">'+svg(I.trash,'#8A2E1C',18,2)+'</button></div>':
   '<div class="g2" style="grid-gap:8px"><label class="pick" style="background:#24163A;color:#fff">'+svg(I.camera,'#fff',20)+'<span style="margin-left:8px">Photo</span><input type="file" accept="image/*" capture="environment" data-photo="pending" aria-label="Prendre une photo"></label><label class="pick" style="background:#E3DBFF">'+svg(I.gallery,'#4B2FB0',20)+'<span style="margin-left:8px">Galerie</span><input type="file" accept="image/*" data-photo="pending" aria-label="Choisir dans la galerie"></label></div>')+
   '<button class="btn" type="submit">Ajouter à ma liste</button></form></div>';
+ }
+ if(S.sheet==='bilan'){
+  var LL=lists(),blk=function(t,arr,bg){var done=arr.filter(function(x){return S.checked[x.id];}),rest=arr.filter(function(x){return !S.checked[x.id];}),pc=arr.length?Math.round(done.length/arr.length*100):0;
+   return '<div class="v10" style="background:'+bg+';border-radius:22px;padding:16px"><div class="h sb"><span class="disp t20">'+t+'</span><span class="b s14">'+pc+'%</span></div>'+
+   '<div style="height:8px;border-radius:99px;background:rgba(36,22,58,.12);overflow:hidden"><div style="height:100%;width:'+pc+'%;background:#24163A;border-radius:99px"></div></div>'+
+   '<div class="g2" style="grid-gap:8px"><div style="background:#fff;border-radius:16px;padding:12px"><span class="disp t22" style="display:block">'+done.length+'</span><span class="s13 mut">acheté'+(done.length>1?'s':'')+'</span></div><div style="background:#fff;border-radius:16px;padding:12px"><span class="disp t22" style="display:block">'+rest.length+'</span><span class="s13 mut">reste'+(rest.length>1?'nt':'')+' à acheter</span></div></div>'+
+   (rest.length?'<span class="b s13" style="margin-top:2px">Il vous reste :</span><div class="v6">'+rest.map(function(x){return '<button class="h sb" data-a="bilanOpen" data-v="'+x.id+'" style="width:100%;text-align:left;background:#fff;border-radius:14px;padding:11px 14px"><span class="s14 b">'+esc(x.title)+'</span>'+svg(I.next,'#5C5070',16,2)+'</button>';}).join('')+'</div>':'<span class="s14 b" style="color:#4B2FB0">Tout est acheté !</span>')+'</div>';};
+  o+='<div class="over"><button style="flex:1" data-a="closeSheet" aria-label="Fermer"></button><div class="sheet v" style="max-height:86vh;overflow-y:auto"><span class="grab"></span><div class="h sb"><span class="disp t24">Mon bilan</span><button class="ib" data-a="closeSheet" aria-label="Fermer">'+svg(I.x,'#24163A',18,2.2)+'</button></div>'+
+   blk('Pour maman',LL.m,'#FFE1D9')+blk('Pour bébé',LL.b,'#EFEAFF')+'</div></div>';
  }
  if(S.sheet==='rem'){
   var tiles=PRESETS.map(function(p,i){var on=S.remLabel===p.value;return '<button type="button" class="tile" style="background:'+p.bg+';border-radius:16px;padding:10px 4px;font-size:11.5px;box-shadow:'+(on?'inset 0 0 0 2px #24163A':'none')+'" data-a="pickPreset" data-v="'+i+'">'+svg(p.d,p.fg,20)+'<span style="margin-top:6px">'+p.label+'</span></button>';}).join('');
@@ -1309,6 +1317,7 @@ var A={
  histPrev:function(v){S.prevCat=v;S.view='histPrev';var sc=$app.querySelector('.scroll');if(sc)sc.scrollTop=0;},
  toggle:function(v){S.checked[v]=!S.checked[v];logH('Ma liste',(S.checked[v]?'Cochée : ':'Décochée : ')+itemTitle(v));save();},
  open:function(v){S.openItem=v;},
+ bilanOpen:function(v){S.sheet=null;S.tab='list';S.cat=lists().m.some(function(x){return x.id===v;})?'maman':'bebe';S.openItem=v;},
  closeDetail:function(){S.openItem=null;},
  itemEditOpen:function(){S.sheet='itemEdit';S.draft={};S.itemEditPhoto=null;},
  itemReset:function(){var id=S.openItem;if(S.mine[id]){delete S.mine[id].title;delete S.mine[id].desc;delete S.mine[id].photo;}save();S.sheet=null;S.itemEditPhoto=null;setTimeout(function(){flash('Affaire remise comme à l\'origine');},0);},
