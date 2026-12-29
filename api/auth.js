@@ -36,7 +36,7 @@ function convertOld(row) {
   const reminders = (Array.isArray(row.reminders) ? row.reminders : []).filter((r) => r && r.time).map((r, i) => ({
     id: String(r.id || ('r_old_' + i)), time: String(r.time), label: String(r.label || 'Rappel'), date: r.date || '', who: r.recipientName || '', on: true
   }));
-  return { proto: { checked, custom, mine: {}, details, reminders, events: [] }, photos };
+  return { proto: { checked, custom, mine: {}, details, reminders, events: [] }, photos, meds: { meds: [], medLog: {} }, hist: { history: [], hidden: [] } };
 }
 
 // Crée le compte Neon d'une ancienne utilisatrice Supabase (même e-mail, mot de passe donné) et reprend ses données.
