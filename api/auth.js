@@ -3,6 +3,42 @@ const { sql, send, readBody, hashPassword, checkPassword, makeToken, currentUser
 const crypto = require('crypto');
 
 // Vérifie un e-mail + mot de passe auprès de l'ancien projet Supabase (migration des anciens comptes).
+// Lit la ligne user_data de l'ancien site (avec la session de la personne elle-même).
+async function supabaseData(url, key, token, uid) {
+  try {
+    const r = await fetch(url.replace(/\/$/, '') + '/rest/v1/user_data?select=*&user_id=eq.' + encodeURIComponent(uid),
+      { headers: { apikey: key, Authorization: 'Bearer ' + token, Accept: 'application/json' } });
+    if (!r.ok) return null;
+    const a = await r.json();
+    return Array.isArray(a) && a[0] ? a[0] : null;
+  } catch (e) { console.error('supabase data', e && e.message); return null; }
+}
+
+// Convertit les données de l'ancien site au format de la nouvelle application.
+function convertOld(row) {
+  const today = new Date().toISOString().slice(0, 10);
+  const checklist = row.checklist || {}, ci = row.custom_items || {}, si = row.sub_items || {};
+  const checked = {}, details = {}, photos = {}, custom = { maman: [], bebe: [] };
+  Object.keys(checklist).forEach((k) => { if (checklist[k]) checked[k] = 1; });
+  ['maman', 'bebe'].forEach((cat) => {
+    (Array.isArray(ci[cat]) ? ci[cat] : []).forEach((x, i) => {
+      if (!x || !x.title) return;
+      custom[cat].push({ id: String(x.id || ('c_old_' + cat + i)), photo: x.photoUrl || '', title: String(x.title), desc: 'Ajoutée à votre liste.', custom: true });
+    });
+  });
+  Object.keys(si).forEach((itemId) => {
+    (Array.isArray(si[itemId]) ? si[itemId] : []).forEach((sub, i) => {
+      if (!sub || !sub.title) return;
+      if (sub.photoUrl) (photos[itemId] = photos[itemId] || []).push({ id: String(sub.id || ('p_old_' + i)), src: sub.photoUrl, note: String(sub.title), bought: true, date: today });
+      else (details[itemId] = details[itemId] || []).push(String(sub.title));
+    });
+  });
+  const reminders = (Array.isArray(row.reminders) ? row.reminders : []).filter((r) => r && r.time).map((r, i) => ({
+    id: String(r.id || ('r_old_' + i)), time: String(r.time), label: String(r.label || 'Rappel'), date: r.date || '', who: r.recipientName || '', on: true
+  }));
+  return { proto: { checked, custom, mine: {}, details, reminders, events: [] }, photos };
+}
+
 async function supabaseLogin(email, password) {
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_ANON_KEY;
   if (!url || !key || !password) return null;
@@ -16,7 +52,9 @@ async function supabaseLogin(email, password) {
     clearTimeout(t);
     if (!r.ok) return null;
     const j = await r.json();
-    return j && j.user && String(j.user.email || '').toLowerCase() === email ? j.user : null;
+    if (!(j && j.user && String(j.user.email || '').toLowerCase() === email)) return null;
+    j.user.oldData = await supabaseData(url, key, j.access_token, j.user.id);
+    return j.user;
   } catch (e) { console.error('supabase', e && e.message); return null; }
 }
 
@@ -55,6 +93,11 @@ module.exports = async (req, res) => {
             VALUES (${id}, ${email}, ${fn}, ${ln}, ${hashPassword(String(b.password))}, ${old.created_at || new Date().toISOString()}, ${String(b.device || '').slice(0, 30)})
             ON CONFLICT (email) DO NOTHING RETURNING *`;
           if (!r.length) r = await sql`SELECT * FROM users WHERE email = ${email}`;
+          else if (old.oldData) {
+            const od = old.oldData;
+            if (od.prenom || od.nom) r = await sql`UPDATE users SET first_name = ${String(od.prenom || fn).slice(0, 60)}, last_name = ${String(od.nom || ln).slice(0, 60)} WHERE id = ${r[0].id} RETURNING *`;
+            await sql`INSERT INTO user_state (user_id, data, updated_at) VALUES (${r[0].id}, ${JSON.stringify(convertOld(od))}::jsonb, now()) ON CONFLICT (user_id) DO NOTHING`;
+          }
         }
       }
       if (!r.length || !checkPassword(String(b.password || ''), r[0].pass_hash)) return send(res, 401, { error: 'E-mail ou mot de passe incorrect.' });

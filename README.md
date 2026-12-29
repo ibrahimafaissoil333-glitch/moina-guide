@@ -34,5 +34,5 @@ Tables : `users`, `user_state`, `app_config`, `payments`.
 
 Variables optionnelles `SUPABASE_URL` et `SUPABASE_ANON_KEY` (clé publique). Quand une personne se connecte
 avec un e-mail inconnu ici, son mot de passe est vérifié une fois auprès de l'ancien projet Supabase ;
-si c'est bon, le compte est recréé dans Neon avec le même e-mail et le même mot de passe.
+si c'est bon, le compte est recréé dans Neon avec le même e-mail et le même mot de passe, et ses données (table `user_data` : cases cochées, produits ajoutés, photos, rappels) sont converties au nouveau format.
 Une fois tous les anciens comptes reconnectés, on peut supprimer le projet Supabase et ces deux variables.
