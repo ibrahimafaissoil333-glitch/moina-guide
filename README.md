@@ -1,0 +1,31 @@
+# Moina-guide
+
+Application de préparation à la maternité et à l'arrivée de bébé : liste d'affaires avec photos,
+planning et rappels qui sonnent, médicaments, historique en PDF, guide, espace administrateur et mode payant.
+
+## Hébergement
+
+- **Vercel** : héberge l'application (`index.html`) et les fonctions serveur (`api/`).
+- **Neon** (PostgreSQL, Europe) : comptes, données de chaque personne, réglages de l'application, paiements.
+- **GitHub** : chaque envoi sur `main` est publié automatiquement par Vercel.
+
+## Variables d'environnement (Vercel → Settings → Environment Variables)
+
+| Nom | Rôle |
+|---|---|
+| `DATABASE_URL` | Connexion à la base Neon |
+| `SESSION_SECRET` | Clé qui signe les sessions de connexion |
+| `ADMIN_CODE` | Code administrateur de départ (à changer depuis l'administration) |
+| `RECOVERY_CODE` | Code de secours pour « Code oublié ? » |
+
+## Fonctions serveur
+
+- `api/auth` : inscription, connexion, profil, changement de mot de passe
+- `api/state` : sauvegarde des données de chaque compte (liste, photos, rappels, médicaments, historique)
+- `api/config` : réglages de l'application (lecture publique, écriture admin)
+- `api/admin` : code admin, comptes, encaissements
+- `api/payments` : paiement déclaré par un client, à valider par l'admin
+
+## Base de données (Neon)
+
+Tables : `users`, `user_state`, `app_config`, `payments`.
