@@ -397,6 +397,11 @@ function vLogin(){
  '<form data-form="login" class="v" style="padding:18px 20px 28px">'+inField('Adresse e-mail','em','vous@exemple.com','email')+inField('Mot de passe','pw','Votre mot de passe','password')+
  '<div style="text-align:right"><button type="button" class="link" data-a="go" data-v="forgot">Mot de passe oublié ?</button></div><button class="btn" type="submit">Se connecter</button><button type="button" class="link" style="width:100%;color:var(--mut);font-weight:500" data-a="go" data-v="signup">Pas encore de compte ? <b style="color:var(--vio)">Inscrivez-vous</b></button></form></div></div>';
 }
+function vRecover(){
+ return '<div class="screen"><div class="scroll v" style="padding:calc(12px + env(safe-area-inset-top)) 16px 28px">'+backBtn('go','login')+
+ '<form data-form="recover" class="v"><div class="v12" style="background:#E3DBFF;border-radius:28px;padding:22px"><span class="ib" style="width:56px;height:56px;border-radius:18px">'+svg(I.lock,'#4B2FB0',28,1.8)+'</span><h1 class="disp t28">Nouveau mot de passe</h1><p class="s14 lh" style="color:#3B2E52">Choisissez votre nouveau mot de passe. Vous serez connectée tout de suite et retrouverez votre liste.</p></div>'+
+ inField('Nouveau mot de passe','r1','8 caractères minimum','password')+inField('Confirmez le mot de passe','r2','Retapez le mot de passe','password')+'<button class="btn" type="submit">Enregistrer et me connecter</button></form></div></div>';
+}
 function vForgot(){
  var inner=S.forgotDone?
   '<div class="v12" style="background:#EFEAFF;border-radius:28px;padding:22px"><span class="ib" style="width:56px;height:56px;border-radius:18px">'+svg(I.mail,'#4B2FB0',28,1.8)+'</span><h1 class="disp t28">E-mail envoyé</h1><p class="s14 lh" style="color:#3B2E52">Ouvrez l\'e-mail reçu et touchez le lien pour choisir un nouveau mot de passe.</p></div><p class="s13 mut" style="padding:0 4px">Rien reçu ? Vérifiez vos courriers indésirables.</p><button class="btn" data-a="go" data-v="login">Retour à la connexion</button>'
@@ -1250,7 +1255,7 @@ var lastKey='';
 function render(){
  var key=S.screen+'|'+S.tab+'|'+S.view+'|'+S.openItem+'|'+S.planSeg+'|'+S.openBook+'|'+S.bookPage;
  var sc=$app.querySelector('.screen .scroll'),top=sc?sc.scrollTop:0;
- var main={welcome:vWelcome,signup:vSignup,login:vLogin,forgot:vForgot,app:vApp}[S.screen]();
+ var main={welcome:vWelcome,signup:vSignup,login:vLogin,forgot:vForgot,recover:vRecover,app:vApp}[S.screen]();
  $app.innerHTML=main+vSheets();
  var sc2=$app.querySelector('.screen .scroll');
  if(sc2&&key===lastKey)sc2.scrollTop=top;
@@ -1507,7 +1512,7 @@ function startAdmin(){S.isAdmin=true;S.admErr=false;S.view='admin';if(!S.admTab)
 /* --- formulaires gérés par le serveur --- */
 document.addEventListener('submit',function(e){
  if(!ONLINE)return;var f=e.target,k=f.getAttribute&&f.getAttribute('data-form');
- if(['signup','login','adminCode','admCodeSet','adminReset','forgot','password'].indexOf(k)<0)return;
+ if(['signup','login','adminCode','admCodeSet','adminReset','forgot','password','recover'].indexOf(k)<0)return;
  e.preventDefault();e.stopImmediatePropagation();capture();
  var val=function(n){var x=f.elements[n];return x?String(x.value||'').trim():'';};
  var btn=f.querySelector('button[type=submit]');if(btn){btn.disabled=true;btn.style.opacity='.6';}
@@ -1545,7 +1550,20 @@ document.addEventListener('submit',function(e){
   if(val('p1').length<8){done();flash('8 caractères minimum');return;}if(val('p1')!==val('p2')){done();flash('Les deux mots de passe ne sont pas identiques.');return;}
   api('PATCH','/auth',{password:val('p0'),newPassword:val('p1')}).then(function(){done();S.view=null;render();flash('Mot de passe mis à jour');},fail);return;
  }
- if(k==='forgot'){done();S.forgotDone=true;render();return;}
+ if(k==='forgot'){var fe=val('em').toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fe)){done();flash('Adresse e-mail invalide.');return;}
+  api('POST','/auth?action=forgot',{email:fe,redirect:location.origin+'/'}).then(function(){done();S.forgotDone=true;render();},function(){done();S.forgotDone=true;render();});return;}
+ if(k==='recover'){
+  if(val('r1').length<8){done();flash('8 caractères minimum');return;}if(val('r1')!==val('r2')){done();flash('Les deux mots de passe ne sont pas identiques.');return;}
+  api('POST','/auth?action=recover',{access_token:RECOVER,password:val('r1'),device:deviceName()}).then(function(j){
+   RECOVER='';setToken(j.token);USERS=[j.user];S.me=j.user.id;
+   return api('GET','/state').then(function(st){
+    try{sessionStorage.setItem('moina-flash','Mot de passe changé. Bon retour, '+(j.user.fn||'')+' !');}catch(e){}
+    if(st.data&&applyState(st.data)){location.reload();return;}
+    try{sessionStorage.removeItem('moina-flash');}catch(e){}
+    pushState();S.screen='app';S.tab='home';S.draft={};render();flash('Mot de passe changé. Bienvenue, '+(j.user.fn||'')+' !');
+   });
+  }).then(done,function(er){done();flash(er.message);if(er.status===401){S.screen='forgot';S.forgotDone=false;render();}});return;
+ }
 },true);
 
 /* --- actions remplacées en ligne --- */
@@ -1561,12 +1579,18 @@ var _admPayNo=A.admPayNo;A.admPayNo=function(v){if(!ONLINE)return _admPayNo(v);i
 var _admTab=A.admTab;A.admTab=function(v){var r=_admTab(v);if(ONLINE&&(v==='users'||v==='money'||v==='dash'))loadAdminData();return r;};
 
 /* --- démarrage --- */
+var RECOVER='',RECOVER_ERR='';
+(function(){try{var h=location.hash.replace(/^#/,'');if(!h)return;var q={};h.split('&').forEach(function(x){var i=x.indexOf('=');if(i>0)q[decodeURIComponent(x.slice(0,i))]=decodeURIComponent(x.slice(i+1).replace(/\+/g,' '));});
+ if(q.type==='recovery'&&q.access_token)RECOVER=q.access_token;else if(q.error_description||q.error_code)RECOVER_ERR='Ce lien a expiré ou a déjà servi. Redemandez un e-mail « Mot de passe oublié ».';
+ if(RECOVER||RECOVER_ERR)history.replaceState(null,'',location.pathname+location.search);}catch(e){}})();
 (function(){
  if(!/^https?:$/.test(location.protocol))return;
  fetch(API+'/config',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
   if(!j||!('config' in j))return;
   ONLINE=true;mergeConfig(j.config);
   USERS=[GUEST];S.me='guest';
+  if(RECOVER){setToken('');clearLocalState();S.screen='recover';render();return;}
+  if(RECOVER_ERR){S.screen='forgot';S.forgotDone=false;render();flash(RECOVER_ERR);return;}
   if(TOKEN){
    S.screen='app';render();
    api('GET','/auth').then(function(a){setMe(a.user);render();api('GET','/payments').then(function(p){AD.payments=p.payments;render();},function(){});},function(er){if(er.status===401){setToken('');S.screen='welcome';render();flash(er.message);}});

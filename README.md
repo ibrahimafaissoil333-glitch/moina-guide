@@ -36,3 +36,12 @@ Variables optionnelles `SUPABASE_URL` et `SUPABASE_ANON_KEY` (clé publique). Qu
 avec un e-mail inconnu ici, son mot de passe est vérifié une fois auprès de l'ancien projet Supabase ;
 si c'est bon, le compte est recréé dans Neon avec le même e-mail et le même mot de passe, et ses données (table `user_data` : cases cochées, produits ajoutés, photos, rappels) sont converties au nouveau format.
 Une fois tous les anciens comptes reconnectés, on peut supprimer le projet Supabase et ces deux variables.
+
+## Mot de passe oublié (anciens comptes)
+
+« Mot de passe oublié » demande à l'ancien projet Supabase d'envoyer son e-mail, avec un lien qui revient sur le
+nouveau site (`#access_token=…&type=recovery`). Le nouveau site affiche alors « Nouveau mot de passe » : la personne
+le choisit sans l'ancien, son compte Neon est créé ou mis à jour, et ses données sont reprises.
+Dans Supabase → Authentication → URL Configuration, ajouter dans « Redirect URLs » : `https://moina-guide.fr/**`
+et `https://moina-guide.vercel.app/**`.
+Pour les comptes créés directement sur le nouveau site, il faudra un service d'envoi d'e-mails (ex. Resend).
