@@ -438,7 +438,7 @@ function vList(){
  }).join('');
  return '<div class="scroll pad safe-top v" style="padding-bottom:110px"><div class="h sb" style="min-height:48px"><h1 class="disp t32">Ma liste</h1><button class="h6 h b s14" data-a="sheet" data-v="bilan" style="padding:9px 14px;border-radius:999px;background:#fff;color:var(--vio)">'+svg(I.list,'#4B2FB0',16,2.2)+'<span style="margin-left:6px">Mon bilan</span></button></div>'+
  '<div class="seg"><button class="'+(S.cat==='maman'?'on':'')+'" data-a="cat" data-v="maman">Pour maman · '+st.md+'/'+st.mt+'</button><button class="'+(S.cat==='bebe'?'on':'')+'" data-a="cat" data-v="bebe">Pour bébé · '+st.bd+'/'+st.bt+'</button></div>'+
- '<div class="g2">'+cards+'</div></div><button class="fab" data-a="sheet" data-v="item">'+svg(I.plus,'#fff',18,2.6)+'<span style="margin-left:8px">Ajouter</span></button>';
+ '<div class="g2">'+cards+'</div></div>';
 }
 function vPlanning(){
  var act=S.reminders.filter(function(r){return r.on;}).length;
