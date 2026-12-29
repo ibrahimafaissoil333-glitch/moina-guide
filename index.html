@@ -434,7 +434,7 @@ function vList(){
   return '<div style="position:relative;background:'+(on?'#EFEAFF':'#fff')+';border-radius:24px;padding:7px 7px 12px">'+
    '<button data-a="open" data-v="'+it.id+'" style="display:block;width:100%;text-align:left"><span class="sq" style="background:'+BG[i%5]+'">'+pic+'</span><span style="display:block;padding:10px 6px 0"><span class="b s14" style="display:block;line-height:1.3">'+esc(it.title)+'</span><span style="display:block;margin-top:4px;font-size:12px;font-weight:600;color:'+(np||on?'#4B2FB0':'#5C5070')+'">'+esc(sub)+'</span></span></button></div>';
  }).join('');
- return '<div class="scroll pad safe-top v" style="padding-bottom:110px"><div class="h sb" style="min-height:48px"><h1 class="disp t32">Ma liste</h1><button class="h6 h b s14" data-a="sheet" data-v="bilan" style="padding:9px 14px;border-radius:999px;background:#fff;color:var(--vio)">Mon bilan · '+st.pct+'%</button></div>'+
+ return '<div class="scroll pad safe-top v" style="padding-bottom:110px"><div class="h sb" style="min-height:48px"><h1 class="disp t32">Ma liste</h1><button class="h6 h b s14" data-a="sheet" data-v="bilan" style="padding:9px 14px;border-radius:999px;background:#fff;color:var(--vio)">'+svg(I.list,'#4B2FB0',16,2.2)+'<span style="margin-left:6px">Mon bilan</span></button></div>'+
  '<div class="seg"><button class="'+(S.cat==='maman'?'on':'')+'" data-a="cat" data-v="maman">Pour maman · '+st.md+'/'+st.mt+'</button><button class="'+(S.cat==='bebe'?'on':'')+'" data-a="cat" data-v="bebe">Pour bébé · '+st.bd+'/'+st.bt+'</button></div>'+
  '<div class="g2">'+cards+'</div></div><button class="fab" data-a="sheet" data-v="item">'+svg(I.plus,'#fff',18,2.6)+'<span style="margin-left:8px">Ajouter</span></button>';
 }
@@ -619,7 +619,7 @@ function makePdf(kind){
  var J=window.jspdf&&window.jspdf.jsPDF;
  if(!J){flash("Le PDF n'a pas pu se préparer : vérifiez la connexion internet");return;}
  var doc=new J({unit:'mm',format:'a4'}),W=210,M=16,y=0;
- var titles={day:'Résumé du jour',meds:'Mes médicaments',rems:'Mes rappels',plan:'Mon planning',list:'Ma liste',allplan:'Tout mon planning',hist:S.histFilter==='Tout'?'Historique complet':'Historique · '+S.histFilter};
+ var titles={achats:'Mes achats',day:'Résumé du jour',meds:'Mes médicaments',rems:'Mes rappels',plan:'Mon planning',list:'Ma liste',allplan:'Tout mon planning',hist:S.histFilter==='Tout'?'Historique complet':'Historique · '+S.histFilter};
  var perLbl={'7':'7 derniers jours','30':'30 derniers jours','all':'depuis le début'};
  var sub=kind==='day'?longDate(S.selDate):(kind==='hist'?perLbl[S.histPeriod]+(S.histFilter!=='Tout'?' · '+S.histFilter:'')+' · au '+longDate(iso(new Date())):'Au '+longDate(iso(new Date())));
  doc.setFillColor(36,22,58);doc.rect(0,0,W,36,'F');
@@ -681,13 +681,22 @@ function makePdf(kind){
   if(S.meds.length){h2('Heures des médicaments');S.meds.forEach(function(m){row({main:m.name,sub:m.dose+' · '+m.times.join(', '),status:m.on?'Actif':'En pause',ok:m.on});});}
   var s=S.settings;para('Sonnerie : '+curSound().label+' · volume '+s.volume+' % · répétée '+s.repeat+' fois, toutes les '+s.gap+'.');
  }
+ if(kind==='achats'){
+  var LA=lists(),T=0;[['Pour vous, maman',LA.m],['Pour bébé',LA.b]].forEach(function(g){var its=g[1].filter(function(it){return (S.photos[it.id]||[]).length||(S.details[it.id]||[]).length;});
+   var n=0;its.forEach(function(it){n+=(S.photos[it.id]||[]).length+(S.details[it.id]||[]).length;});T+=n;
+   h2(g[0]+' · '+n+' acheté'+(n>1?'s':''));if(!its.length)para('Rien d\'acheté pour le moment.');
+   its.forEach(function(it){ensure(12);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(75,47,176);doc.text(pt(it.title),M,y);y+=7;
+    (S.photos[it.id]||[]).forEach(function(p){row({main:p.note||'Photo',sub:p.date?'Ajouté le '+longDate(p.date):'',img:p.src});});
+    (S.details[it.id]||[]).forEach(function(d){row({main:d});});});});
+  para('Total : '+T+' produit'+(T>1?'s':'')+' acheté'+(T>1?'s':'')+'.');
+ }
  if(kind==='list'||kind==='day'){
   var L=lists(),st=stats();
   if(kind==='day'){h2('Ma liste');para(st.done+' sur '+st.total+' affaires prêtes ('+st.pct+' %).');}
   else{[['Pour vous, maman',L.m],['Pour bébé',L.b]].forEach(function(g){h2(g[0]);g[1].forEach(function(it){var dt=(S.details[it.id]||[]).join(', '),ph=(S.photos[it.id]||[]);row({main:it.title,sub:(dt?'Détails : '+dt:'')+(ph.length?(dt?' · ':'')+ph.length+' photo(s)'+(ph[0]&&ph[0].note?' : '+ph[0].note:''):''),img:ph[0]?ph[0].src:null,status:S.checked[it.id]?'Prête':'À préparer',ok:!!S.checked[it.id]});});});}
  }
  var n=doc.getNumberOfPages();for(var i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(138,127,156);doc.text(pt('Moina-guide · généré le '+longDate(iso(new Date()))+' · page '+i+'/'+n),W/2,290,{align:'center'});}
- var name='moina-'+({day:'resume-du-jour',meds:'medicaments',rems:'rappels',plan:'planning',list:'ma-liste',allplan:'tout-le-planning',hist:'historique'+(S.histFilter==='Tout'?'':'-'+({'Planning':'planning','Rappels':'rappels','Médicaments':'medicaments','Ma liste':'ma-liste'})[S.histFilter])})[kind]+'-'+day+'.pdf';
+ var name='moina-'+({achats:'mes-achats',day:'resume-du-jour',meds:'medicaments',rems:'rappels',plan:'planning',list:'ma-liste',allplan:'tout-le-planning',hist:'historique'+(S.histFilter==='Tout'?'':'-'+({'Planning':'planning','Rappels':'rappels','Médicaments':'medicaments','Ma liste':'ma-liste'})[S.histFilter])})[kind]+'-'+day+'.pdf';
  try{doc.save(name);flash('PDF téléchargé : '+titles[kind]);}catch(e){try{window.open(doc.output('bloburl'),'_blank');}catch(e2){flash("Impossible d'ouvrir le PDF");}}
 }
 function vMain(){
@@ -721,13 +730,16 @@ function vSheets(){
   '<button class="btn" type="submit">Ajouter à ma liste</button></form></div>';
  }
  if(S.sheet==='bilan'){
-  var LL=lists(),blk=function(t,arr,bg){var done=arr.filter(function(x){return S.checked[x.id];}),rest=arr.filter(function(x){return !S.checked[x.id];}),pc=arr.length?Math.round(done.length/arr.length*100):0;
-   return '<div class="v10" style="background:'+bg+';border-radius:22px;padding:16px"><div class="h sb"><span class="disp t20">'+t+'</span><span class="b s14">'+pc+'%</span></div>'+
-   '<div style="height:8px;border-radius:99px;background:rgba(36,22,58,.12);overflow:hidden"><div style="height:100%;width:'+pc+'%;background:#24163A;border-radius:99px"></div></div>'+
-   '<div class="g2" style="grid-gap:8px"><div style="background:#fff;border-radius:16px;padding:12px"><span class="disp t22" style="display:block">'+done.length+'</span><span class="s13 mut">acheté'+(done.length>1?'s':'')+'</span></div><div style="background:#fff;border-radius:16px;padding:12px"><span class="disp t22" style="display:block">'+rest.length+'</span><span class="s13 mut">reste'+(rest.length>1?'nt':'')+' à acheter</span></div></div>'+
-   (rest.length?'<span class="b s13" style="margin-top:2px">Il vous reste :</span><div class="v6">'+rest.map(function(x){return '<button class="h sb" data-a="bilanOpen" data-v="'+x.id+'" style="width:100%;text-align:left;background:#fff;border-radius:14px;padding:11px 14px"><span class="s14 b">'+esc(x.title)+'</span>'+svg(I.next,'#5C5070',16,2)+'</button>';}).join('')+'</div>':'<span class="s14 b" style="color:#4B2FB0">Tout est acheté !</span>')+'</div>';};
+  var LL=lists(),tot=0,blk=function(t,arr,bg){var items=arr.map(function(x){return {it:x,ph:S.photos[x.id]||[],dt:S.details[x.id]||[]};}).filter(function(o){return o.ph.length||o.dt.length;});
+   var n=0;items.forEach(function(o){n+=o.ph.length+o.dt.length;});tot+=n;
+   return '<div class="v10" style="background:'+bg+';border-radius:22px;padding:16px"><div class="h sb"><span class="disp t20">'+t+'</span><span class="b s14" style="background:#fff;border-radius:999px;padding:6px 12px">'+n+' acheté'+(n>1?'s':'')+'</span></div>'+
+   (items.length?items.map(function(o){return '<button data-a="bilanOpen" data-v="'+o.it.id+'" class="v8" style="width:100%;text-align:left;background:#fff;border-radius:16px;padding:12px"><span class="h sb"><span class="b s14">'+esc(o.it.title)+'</span><span class="s12 b" style="color:#4B2FB0;flex-shrink:0">'+(o.ph.length+o.dt.length)+'</span></span>'+
+    o.ph.map(function(p){return '<span class="h" style="gap:10px"><img src="'+p.src+'" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex-shrink:0"><span class="s13">'+esc(p.note||'Photo')+'</span></span>';}).join('')+
+    o.dt.map(function(d){return '<span class="s13" style="padding-left:2px">• '+esc(d)+'</span>';}).join('')+'</button>';}).join(''):'<span class="s14 mut">Rien d\'acheté pour le moment.</span>')+'</div>';};
+  var body=blk('Pour maman',LL.m,'#FFE1D9')+blk('Pour bébé',LL.b,'#EFEAFF');
   o+='<div class="over"><button style="flex:1" data-a="closeSheet" aria-label="Fermer"></button><div class="sheet v" style="max-height:86vh;overflow-y:auto"><span class="grab"></span><div class="h sb"><span class="disp t24">Mon bilan</span><button class="ib" data-a="closeSheet" aria-label="Fermer">'+svg(I.x,'#24163A',18,2.2)+'</button></div>'+
-   blk('Pour maman',LL.m,'#FFE1D9')+blk('Pour bébé',LL.b,'#EFEAFF')+'</div></div>';
+   '<p class="s14 mut" style="margin:0">'+tot+' produit'+(tot>1?'s':'')+' acheté'+(tot>1?'s':'')+' au total.</p>'+body+
+   (tot?'<button class="btn h6 h" style="justify-content:center" data-a="pdf" data-v="achats">'+svg(I.down,'#fff',18,2.2)+'<span style="margin-left:8px">Télécharger en PDF</span></button>':'')+'</div></div>';
  }
  if(S.sheet==='rem'){
   var tiles=PRESETS.map(function(p,i){var on=S.remLabel===p.value;return '<button type="button" class="tile" style="background:'+p.bg+';border-radius:16px;padding:10px 4px;font-size:11.5px;box-shadow:'+(on?'inset 0 0 0 2px #24163A':'none')+'" data-a="pickPreset" data-v="'+i+'">'+svg(p.d,p.fg,20)+'<span style="margin-top:6px">'+p.label+'</span></button>';}).join('');
