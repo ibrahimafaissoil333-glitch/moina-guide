@@ -29,3 +29,10 @@ planning et rappels qui sonnent, médicaments, historique en PDF, guide, espace 
 ## Base de données (Neon)
 
 Tables : `users`, `user_state`, `app_config`, `payments`.
+
+## Anciens comptes Supabase
+
+Variables optionnelles `SUPABASE_URL` et `SUPABASE_ANON_KEY` (clé publique). Quand une personne se connecte
+avec un e-mail inconnu ici, son mot de passe est vérifié une fois auprès de l'ancien projet Supabase ;
+si c'est bon, le compte est recréé dans Neon avec le même e-mail et le même mot de passe.
+Une fois tous les anciens comptes reconnectés, on peut supprimer le projet Supabase et ces deux variables.

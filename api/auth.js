@@ -2,6 +2,24 @@
 const { sql, send, readBody, hashPassword, checkPassword, makeToken, currentUser, publicUser, cors } = require('./_lib');
 const crypto = require('crypto');
 
+// Vérifie un e-mail + mot de passe auprès de l'ancien projet Supabase (migration des anciens comptes).
+async function supabaseLogin(email, password) {
+  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_ANON_KEY;
+  if (!url || !key || !password) return null;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(url.replace(/\/$/, '') + '/auth/v1/token?grant_type=password', {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', apikey: key, Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ email, password })
+    });
+    clearTimeout(t);
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && j.user && String(j.user.email || '').toLowerCase() === email ? j.user : null;
+  } catch (e) { console.error('supabase', e && e.message); return null; }
+}
+
 module.exports = async (req, res) => {
   if (cors(req, res)) return;
   const action = (req.query && req.query.action) || '';
@@ -23,7 +41,22 @@ module.exports = async (req, res) => {
     if (req.method === 'POST' && action === 'login') {
       const b = await readBody(req);
       const email = String(b.email || '').trim().toLowerCase();
-      const r = await sql`SELECT * FROM users WHERE email = ${email}`;
+      let r = await sql`SELECT * FROM users WHERE email = ${email}`;
+      if (!r.length) {
+        // Ancien compte Supabase : on vérifie le mot de passe chez Supabase une seule fois,
+        // puis on recrée le compte ici avec le même e-mail et le même mot de passe.
+        const old = await supabaseLogin(email, String(b.password || ''));
+        if (old) {
+          const meta = old.user_metadata || {};
+          const id = 'u' + crypto.randomBytes(8).toString('hex');
+          const fn = String(meta.fn || meta.first_name || meta.prenom || meta.firstName || (meta.full_name || meta.name || '').split(' ')[0] || '').slice(0, 60);
+          const ln = String(meta.ln || meta.last_name || meta.nom || meta.lastName || (meta.full_name || meta.name || '').split(' ').slice(1).join(' ') || '').slice(0, 60);
+          r = await sql`INSERT INTO users (id, email, first_name, last_name, pass_hash, created_at, device)
+            VALUES (${id}, ${email}, ${fn}, ${ln}, ${hashPassword(String(b.password))}, ${old.created_at || new Date().toISOString()}, ${String(b.device || '').slice(0, 30)})
+            ON CONFLICT (email) DO NOTHING RETURNING *`;
+          if (!r.length) r = await sql`SELECT * FROM users WHERE email = ${email}`;
+        }
+      }
       if (!r.length || !checkPassword(String(b.password || ''), r[0].pass_hash)) return send(res, 401, { error: 'E-mail ou mot de passe incorrect.' });
       if (r[0].blocked) return send(res, 403, { error: 'Ce compte est suspendu. Contactez Moina.' });
       const u = await sql`UPDATE users SET last_seen = now(), device = ${String(b.device || r[0].device).slice(0, 30)} WHERE id = ${r[0].id} RETURNING *`;
