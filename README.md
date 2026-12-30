@@ -52,3 +52,12 @@ Un rappel peut avoir un e-mail « à prévenir ». `GET /api/cron` (à appeler c
 de cron externe, ex. cron-job.org) envoie les e-mails des rappels arrivés à l'heure (heure de Paris),
 une seule fois par jour et par rappel (table `reminder_sent`). Variables : `RESEND_API_KEY` (secrète),
 `MAIL_FROM` (facultatif, défaut `Moina <rappels@moina-guide.fr>`, domaine à vérifier dans Resend).
+
+## Notifications de l'application
+
+Web Push (service worker `sw.js`, abonnements dans `push_subs`, clés `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`).
+`/api/cron` (chaque minute) envoie la notification des rappels et médicaments à l'heure (ou « … avant »),
+la répète selon les réglages de sonnerie (nombre de fois / intervalle) jusqu'à ce qu'on la touche ou qu'on
+arrête la sonnerie (`/api/push?action=ack`). L'e-mail de la personne à prévenir part une seule fois.
+E-mail : `BREVO_API_KEY` (+ `MAIL_FROM_EMAIL`) ou `RESEND_API_KEY` (+ `MAIL_FROM`).
+Sur iPhone, les notifications demandent que Moina soit ajoutée à l'écran d'accueil.

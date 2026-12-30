@@ -308,8 +308,11 @@ document.addEventListener('touchend',unlockAudio,true);document.addEventListener
 var FIRED={};try{FIRED=JSON.parse(localStorage.getItem('moina-fired')||'{}')||{};}catch(e){FIRED={};}
 function markFired(k){FIRED[k]=Date.now();var lim=Date.now()-3*864e5;for(var q in FIRED){if(FIRED.hasOwnProperty(q)&&FIRED[q]<lim)delete FIRED[q];}try{localStorage.setItem('moina-fired',JSON.stringify(FIRED));}catch(e){}}
 var alarmQueue=[];
+function remAlert(r){var p=String(r.time||'00:00').split(':'),m=(+p[0])*60+(+p[1])-(+r.before||0),dd=r.date||'';if(m<0){m+=1440;if(dd){var x=new Date(dd+'T12:00:00');x.setDate(x.getDate()-1);dd=iso(x);}}return {date:dd,time:('0'+Math.floor(m/60)).slice(-2)+':'+('0'+(m%60)).slice(-2)};}
+var BEFORE=[[0,"À l'heure exacte"],[5,'5 min avant'],[15,'15 min avant'],[30,'30 min avant'],[60,'1 h avant'],[120,'2 h avant']];
+function beforeLabel(b){for(var i=0;i<BEFORE.length;i++)if(BEFORE[i][0]===(+b||0))return BEFORE[i][1];return '';}
 function dueList(now){var d=iso(now),out=[];
- S.reminders.forEach(function(r){if(!r.on||!r.time)return;if(r.date&&r.date!==d)return;out.push({key:'r|'+r.id+'|'+d+'|'+r.time,time:r.time,rem:r});});
+ S.reminders.forEach(function(r){if(!r.on||!r.time)return;var a=remAlert(r);if(a.date&&a.date!==d)return;out.push({key:'r|'+r.id+'|'+d+'|'+a.time,time:a.time,rem:r});});
  S.meds.forEach(function(m){if(!m.on)return;m.times.forEach(function(t){if((S.medLog[d]||{})[m.id+'|'+t])return;out.push({key:'m|'+m.id+'|'+d+'|'+t,time:t,rem:{id:'med-'+m.id,time:t,label:'Médicament : '+m.name+' — '+m.dose,date:'',who:'',on:true}});});});
  return out;}
 function nextDue(){var now=new Date(),mins=now.getHours()*60+now.getMinutes(),best=null;dueList(now).forEach(function(x){var p=x.time.split(':'),tm=+p[0]*60+(+p[1]);if(tm>mins&&(!best||tm<best.tm))best={tm:tm,x:x};});return best;}
@@ -381,7 +384,7 @@ function itemEditSheet(){
 }
 function hiddenMine(cat){return catItems(cat).filter(function(it){return S.mine[it.id]&&S.mine[it.id].hidden;});}
 function stats(){var L=lists();var c=function(a){return a.filter(function(x){return S.checked[x.id];}).length;};var md=c(L.m),bd=c(L.b),t=L.m.length+L.b.length;return {md:md,bd:bd,mt:L.m.length,bt:L.b.length,done:md+bd,total:t,pct:t?Math.round((md+bd)/t*100):0};}
-function remMeta(r){return (r.date?shortDate(r.date):'Chaque jour')+(r.who?' · '+r.who+' prévenu(e)':'')+(r.mail?' · e-mail à '+r.mail:'')+(r.on?'':' · en pause');}
+function remMeta(r){return (r.date?shortDate(r.date):'Chaque jour')+(+r.before?' · '+beforeLabel(r.before):'')+(r.who?' · '+r.who+' prévenu(e)':'')+(r.mail?' · e-mail à '+r.mail:'')+(r.on?'':' · en pause');}
 function curSound(){return SOUNDS.filter(function(x){return x.k===S.settings.sound;})[0]||SOUNDS[0];}
 function soundSub(){var s=S.settings;return (s.repeat===1?'1 sonnerie':'Répétée '+s.repeat+' fois')+', toutes les '+s.gap+' · volume '+s.volume+' %'+(s.vibrate?' · vibreur':'');}
 function allBooks(){var E=(typeof AD!=='undefined'&&AD.bookEdits)||{};return BOOKS.map(function(b){var e=E[b.id];if(!e)return b;var c={};for(var k in b){if(b.hasOwnProperty(k))c[k]=b[k];}for(var k2 in e){if(e.hasOwnProperty(k2))c[k2]=e[k2];}return c;}).concat(S.extraBooks).filter(function(b){return !S.removedBooks[b.id];});}
@@ -554,7 +557,7 @@ function vNotif(){
  var gap=['30 s','1 min','2 min','5 min'].map(function(g){return chip(g,s.gap===g,'gap',g);}).join('');
  function tg(k,label,sub){return '<button class="h" role="switch" aria-checked="'+!!s[k]+'" style="width:100%;min-height:60px;padding:10px 16px;text-align:left;border-bottom:1px solid #F0ECFA" data-a="setTg" data-v="'+k+'"><span class="grow"><span class="b" style="display:block;font-size:14.5px">'+label+'</span><span class="s12 mut">'+sub+'</span></span>'+sw(!!s[k])+'</button>';}
  return '<div class="screen">'+header('Sonnerie et notifications')+'<div class="scroll v" style="padding:0 16px 32px">'+
- (window.Notification&&Notification.permission==='default'?'<button class="h" style="width:100%;text-align:left;background:#FFE1D9;border-radius:22px;padding:14px" data-a="notifAsk"><span class="ib" style="border-radius:14px">'+svg(I.bell,'#E8573F',22)+'</span><span class="grow"><span class="b s15" style="display:block">Activer les notifications</span><span class="s12" style="color:#3B2E52">Pour être prévenue même quand Moina est en arrière-plan</span></span></button>':'')+
+ (ONLINE?pushCard():(window.Notification&&Notification.permission==='default'?'<button class="h" style="width:100%;text-align:left;background:#FFE1D9;border-radius:22px;padding:14px" data-a="notifAsk"><span class="ib" style="border-radius:14px">'+svg(I.bell,'#E8573F',22)+'</span><span class="grow"><span class="b s15" style="display:block">Activer les notifications</span><span class="s12" style="color:#3B2E52">Pour être prévenue même quand Moina est en arrière-plan</span></span></button>':''))+
  '<div class="h" style="align-items:flex-start;background:#EAE4FF;border-radius:24px;padding:16px"><span class="ib" style="border-radius:14px">'+svg(I.phone,'#4B2FB0')+'</span><span class="s13 lh" style="color:#3B2E52">Moina utilise les sons de votre téléphone. Les boutons de volume du téléphone montent ou baissent aussi la sonnerie.</span></div>'+
  '<div class="card v12" style="border-radius:24px"><div class="h sb" style="align-items:baseline"><span class="xb s14">Volume de la sonnerie</span><span class="disp t18" style="color:var(--vio)" data-volpct>'+v+' %</span></div><div class="h"><button class="ib" style="width:48px;height:48px;background:var(--soft)" data-a="vol" data-v="-10" aria-label="Baisser le volume">'+svg(I.volDown,null,22,2)+'</button><input type="range" min="0" max="100" step="5" value="'+v+'" data-range aria-label="Volume de la sonnerie" class="grow"><button class="ib" style="width:48px;height:48px;background:#24163A;color:#fff" data-a="vol" data-v="10" aria-label="Monter le volume">'+svg(I.volUp,null,22,2)+'</button></div><span class="s12 lh mut" data-volhint>'+hint+'</span></div>'+
  '<div class="card" style="padding:8px;border-radius:24px"><span class="xb s14" style="display:block;padding:10px 10px 6px">Son de l\'alerte</span>'+snd+'</div>'+
@@ -767,7 +770,7 @@ function vSheets(){
   var tiles=PRESETS.map(function(p,i){var on=S.remLabel===p.value;return '<button type="button" class="tile" style="background:'+p.bg+';border-radius:16px;padding:10px 4px;font-size:11.5px;box-shadow:'+(on?'inset 0 0 0 2px #24163A':'none')+'" data-a="pickPreset" data-v="'+i+'">'+svg(p.d,p.fg,20)+'<span style="margin-top:6px">'+p.label+'</span></button>';}).join('');
   o+='<div class="over"><button style="flex:1;min-height:40px" data-a="closeSheet" aria-label="Fermer"></button><form data-form="rem" class="sheet v12"><span class="grab"></span><h2 class="disp t24" style="padding:0 4px">Nouveau rappel</h2><div class="g3">'+tiles+'</div>'+
   '<label class="f">Rappel pour<input class="in" name="label" data-keep placeholder="Ex : Biberon de bébé" value="'+esc(S.draft.label!==undefined?S.draft.label:S.remLabel)+'"></label><div class="g2"><label class="f">Heure'+tf('time',S.draft.time,'','light','Heure')+'</label><label class="f">Date (facultatif)<input class="in" type="date" name="date" data-keep value="'+esc(S.draft.date||'')+'"></label></div>'+
-  '<label class="f">Prévenir qui ? (facultatif)<input class="in" name="who" data-keep placeholder="Papa, Mamie, la nounou…" value="'+esc(S.draft.who||'')+'"></label><label class="f">Son e-mail (facultatif)<input class="in" name="mail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" data-keep placeholder="papa@exemple.fr" value="'+esc(S.draft.mail||'')+'"><span class="s12 mut" style="font-weight:500">Il recevra un e-mail à l\'heure du rappel.</span></label><span class="s12 lh mut" style="padding:0 4px">Son : '+esc(curSound().label)+' · '+esc(soundSub())+'</span>'+(S.remError?'<span class="s13 b" style="color:#A3301C;padding:0 4px">Indiquez l\'heure, par ex. 22 : 57.</span>':'')+'<button class="btn" type="submit">Enregistrer le rappel</button></form></div>';
+  '<label class="f">Me prévenir<select class="in" name="before" style="appearance:auto;-webkit-appearance:menulist">'+BEFORE.map(function(b){return '<option value="'+b[0]+'"'+((+S.draft.before||0)===b[0]?' selected':'')+'>'+b[1]+'</option>';}).join('')+'</select></label><label class="f">Prévenir qui ? (facultatif)<input class="in" name="who" data-keep placeholder="Papa, Mamie, la nounou…" value="'+esc(S.draft.who||'')+'"></label><label class="f">Son e-mail (facultatif)<input class="in" name="mail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" data-keep placeholder="papa@exemple.fr" value="'+esc(S.draft.mail||'')+'"><span class="s12 mut" style="font-weight:500">Il recevra un e-mail à l\'heure du rappel.</span></label>'+(ONLINE&&!PUSH.on?'<button type="button" class="h s13 b" style="text-align:left;color:#4B2FB0;padding:4px 2px" data-a="notifFromRem">🔔 Activer les notifications pour être prévenue même app fermée ›</button>':'')+'<span class="s12 lh mut" style="padding:0 4px">Son : '+esc(curSound().label)+' · '+esc(soundSub())+'</span>'+(S.remError?'<span class="s13 b" style="color:#A3301C;padding:0 4px">Indiquez l\'heure, par ex. 22 : 57.</span>':'')+'<button class="btn" type="submit">Enregistrer le rappel</button></form></div>';
  }
  if(S.sheet==='med'){
   var editing=S.medEdit?S.meds.filter(function(m){return m.id===S.medEdit;})[0]:null;
@@ -1401,6 +1404,7 @@ var A={
  ring:function(v){var r=S.reminders.filter(function(x){return x.id===v;})[0];if(r&&/^m[ée]dicament/i.test(r.label)){S.view='meds';return;}if(r){startAlarm(r);return 'skip';}},
  remOn:function(v){S.reminders=S.reminders.map(function(r){if(r.id===v)logH('Rappels',(r.on?'Rappel mis en pause : ':'Rappel activé : ')+r.label+' · '+r.time);return r.id===v?Object.assign({},r,{on:!r.on}):r;});if(S.alarm&&S.alarm.id===v){stopRing();S.alarm=null;}save();},
  view:function(v){S.view=v;},
+ notifFromRem:function(){S.sheet=null;S.view='notif';},
  confirmNo:function(){S.confirm=null;},
  confirmYes:function(){var c=S.confirm;S.confirm=null;if(!c||!A[c.a])return;S._ok=true;var r;try{r=A[c.a](c.v);}finally{S._ok=false;}return r;},
  remNew:function(){S.sheet='rem';S.remLabel='';S.draft={label:''};S.remError=false;},
@@ -1465,7 +1469,7 @@ $app.addEventListener('submit',function(e){
   logH('Médicaments','Médicament ajouté : '+mn+' · '+ts.join(', '));S.pendingMedPhoto=null;S.sheet=null;S.draft={};S.medError='';
   if(!saveMeds()){render();flash("Mémoire pleine : le médicament restera jusqu'à la fermeture");return;}render();flash('Médicament ajouté');return;}
  if(k==='phEdit'){var cp=curPhoto();if(cp){cp.note=val('phNote2');render();storePhotos('Note enregistrée');}return;}
- if(k==='rem'){var tm=normTime(val('time'));if(!tm){S.remError=true;render();return;}var rm=val('mail').trim().toLowerCase();if(rm&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(rm)){flash('Adresse e-mail invalide.');return;}S.reminders=S.reminders.concat([{id:'r'+Date.now(),time:tm,label:val('label')||'Rappel pour bébé',date:val('date'),who:val('who'),mail:rm,on:true}]);logH('Rappels','Rappel créé : '+(val('label')||'Rappel pour bébé')+' à '+tm);S.sheet=null;S.draft={};save();render();flash('Rappel enregistré');return;}
+ if(k==='rem'){var tm=normTime(val('time'));if(!tm){S.remError=true;render();return;}var rm=val('mail').trim().toLowerCase();if(rm&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(rm)){flash('Adresse e-mail invalide.');return;}S.reminders=S.reminders.concat([{id:'r'+Date.now(),time:tm,label:val('label')||'Rappel pour bébé',date:val('date'),who:val('who'),mail:rm,before:Math.max(0,Math.min(240,parseInt(val('before'),10)||0)),on:true}]);logH('Rappels','Rappel créé : '+(val('label')||'Rappel pour bébé')+' à '+tm);S.sheet=null;S.draft={};save();render();flash('Rappel enregistré');return;}
  if(k==='event'){var et=normTime(val('evTime'));if(!et){S.evError=true;render();return;}var id='e'+Date.now(),lb=val('evTitle')||S.evLabel||'Sortie';S.events=S.events.concat([{id:id,date:S.selDate,time:et,label:lb,remind:S.evRemind}]);if(S.evRemind)S.reminders=S.reminders.concat([{id:'r'+Date.now(),evId:id,time:et,label:lb,date:S.selDate,who:'',on:true}]);logH('Planning','Ajouté au planning : '+lb+' · '+shortDate(S.selDate)+' à '+et);S.evLabel='';S.evError=false;S.draft.evTitle='';S.draft.evTime='';save();render();flash(S.evRemind?'Ajouté au planning · rappel créé':'Ajouté au planning');return;}
  if(k==='publish'){var pt=val('admTitle');if(!pt){S.adm.error=true;render();return;}var kb={'Livre':'#FFE1D9','Notice':'#EFEAFF','Vidéo':'#E3DBFF'};S.extraBooks=S.extraBooks.concat([{id:'x'+Date.now(),kind:S.adm.kind,cat:S.adm.cat,bg:kb[S.adm.kind],photo:'',title:pt,by:"Par l'équipe Moina · ajouté aujourd'hui",pages:[{title:pt,intro:val('admDesc')||"Nouveau document ajouté par l'équipe Moina.",points:[S.adm.file?'Fichier joint : '+S.adm.file:"Le contenu du fichier s'affiche ici, page par page."]}]}]);S.adm={kind:S.adm.kind,cat:S.adm.cat,file:'',error:false};S.draft={};S.view=null;S.tab='guide';S.guideFilter='Tout';save();render();flash('Publié dans le guide');return;}
  if(k==='ad'){var u=val('ad');if(!u)return;S.adUrl=u;save();render();flash("Vidéo mise en ligne sur l'accueil");return;}
@@ -1623,6 +1627,36 @@ var _admPayNo=A.admPayNo;A.admPayNo=function(v){if(!ONLINE)return _admPayNo(v);i
  api('PATCH','/admin?action=payment',{id:v,status:'refused'},true).then(function(){AD.payments.forEach(function(p){if(p.id===v)p.status='refused';});render();flash('Paiement refusé');},function(er){flash(er.message);});};
 var _admTab=A.admTab;A.admTab=function(v){var r=_admTab(v);if(ONLINE&&(v==='users'||v==='money'||v==='dash'))loadAdminData();return r;};
 
+/* --- notifications de l'application (Web Push) --- */
+var VAPID_PUB='BAUyur5BQHkXp8zhbVfN1yRhfKAxtHtAlprDKzckKwugYy-Me95mCbqsNcyN971xzrz2dsBGkc52MzaeZ5z9-1E';
+var PUSH={ok:('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window),on:false,reg:null,
+ ios:/iPhone|iPad|iPod/.test(navigator.userAgent),standalone:!!(window.navigator.standalone||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches))};
+function b64u(s){var p='='.repeat((4-s.length%4)%4),b=(s+p).replace(/-/g,'+').replace(/_/g,'/'),r=atob(b),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
+function pushInit(){if(!('serviceWorker' in navigator))return;navigator.serviceWorker.register('/sw.js').then(function(reg){PUSH.reg=reg;return reg.pushManager?reg.pushManager.getSubscription():null;}).then(function(sub){PUSH.on=!!sub;if(sub&&TOKEN)api('POST','/push',{sub:sub.toJSON(),device:deviceName()}).then(null,function(){});}).catch(function(){});}
+function pushCard(){
+ if(!ONLINE)return '';
+ if(PUSH.on)return '<div class="h" style="width:100%;background:#E3F7EA;border-radius:22px;padding:14px"><span class="ib" style="border-radius:14px;background:#fff">'+svg(I.bell,'#1E7A44',22)+'</span><span class="grow"><span class="b s15" style="display:block">Notifications activées sur ce téléphone</span><span class="s12" style="color:#2F5A3E">Vos rappels et médicaments arrivent même quand Moina est fermée. Ils reviennent jusqu\'à ce que vous touchiez la notification.</span></span><button class="link s13" data-a="pushOff">Couper</button></div>';
+ if(PUSH.ios&&!PUSH.standalone)return '<div class="h" style="align-items:flex-start;width:100%;background:#FFE1D9;border-radius:22px;padding:14px"><span class="ib" style="border-radius:14px">'+svg(I.bell,'#E8573F',22)+'</span><span class="grow"><span class="b s15" style="display:block">Recevoir les rappels même app fermée</span><span class="s12 lh" style="color:#3B2E52">Sur iPhone, ajoutez d\'abord Moina à l\'écran d\'accueil : touchez Partager, puis « Sur l\'écran d\'accueil ». Ouvrez Moina depuis l\'icône et revenez ici.</span></span></div>';
+ if(!PUSH.ok)return '<div class="s13 mut" style="padding:6px 4px">Ce navigateur ne permet pas les notifications. Essayez Safari (iPhone) ou Chrome (Android).</div>';
+ return '<button class="h" style="width:100%;text-align:left;background:#FFE1D9;border-radius:22px;padding:14px" data-a="pushOn"><span class="ib" style="border-radius:14px">'+svg(I.bell,'#E8573F',22)+'</span><span class="grow"><span class="b s15" style="display:block">Activer les notifications</span><span class="s12" style="color:#3B2E52">Pour recevoir vos rappels et médicaments même quand Moina est fermée.</span></span></button>';
+}
+A.pushOn=function(){
+ if(!PUSH.ok){flash('Notifications non disponibles sur ce navigateur.');return;}
+ Notification.requestPermission().then(function(p){
+  if(p!=='granted'){flash('Notifications refusées. Autorisez-les dans les réglages du téléphone.');return null;}
+  var go=function(reg){PUSH.reg=reg;return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});});};
+  return (PUSH.reg?go(PUSH.reg):navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready;}).then(go)).then(function(sub){
+   return api('POST','/push',{sub:sub.toJSON(),device:deviceName()}).then(function(){PUSH.on=true;render();flash('Notifications activées');});
+  });
+ }).catch(function(){flash('Impossible d\'activer les notifications. Réessayez.');});
+ return 'skip';
+};
+A.pushOff=function(){
+ if(PUSH.reg&&PUSH.reg.pushManager)PUSH.reg.pushManager.getSubscription().then(function(sub){if(!sub)return;var j=sub.toJSON();return sub.unsubscribe().then(function(){return api('DELETE','/push',{sub:j});});}).then(function(){PUSH.on=false;render();flash('Notifications coupées sur ce téléphone');},function(){});
+ return 'skip';
+};
+(function(){var _sa=A.stopAlarm;A.stopAlarm=function(){var al=S.alarm;if(ONLINE&&TOKEN&&al&&al.id){var rid=al.id.indexOf('med-')===0?al.id+'-'+al.time:al.id;api('POST','/push?action=ack',{r:rid}).then(null,function(){});}return _sa.apply(this,arguments);};})();
+
 /* --- démarrage --- */
 var RECOVER='',RECOVER_ERR='';
 (function(){try{var h=location.hash.replace(/^#/,'');if(!h)return;var q={};h.split('&').forEach(function(x){var i=x.indexOf('=');if(i>0)q[decodeURIComponent(x.slice(0,i))]=decodeURIComponent(x.slice(i+1).replace(/\+/g,' '));});
@@ -1632,7 +1666,7 @@ var RECOVER='',RECOVER_ERR='';
  if(!/^https?:$/.test(location.protocol))return;
  fetch(API+'/config',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
   if(!j||!('config' in j))return;
-  ONLINE=true;mergeConfig(j.config);
+  ONLINE=true;mergeConfig(j.config);try{pushInit();}catch(e){}
   USERS=[GUEST];S.me='guest';
   if(RECOVER){setToken('');clearLocalState();S.screen='recover';render();return;}
   if(RECOVER_ERR){S.screen='forgot';S.forgotDone=false;render();flash(RECOVER_ERR);return;}
