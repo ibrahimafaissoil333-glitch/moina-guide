@@ -89,6 +89,11 @@ module.exports = async (req, res) => {
         if (!r || !r.on || !/^\d{2}:\d{2}$/.test(r.time || '')) continue;
         const t = alertMin(r, now.day); if (t === null) continue;
         items.push({ id: String(r.id), t, label: r.label || 'Rappel', r, kind: 'rem' });
+        // avec une avance (« 15 min avant », « 5 h avant »…), ça sonne aussi à l'heure exacte (sans renvoyer l'e-mail)
+        if (+r.before) {
+          const r0 = Object.assign({}, r, { before: 0, mail: '' }), t0 = alertMin(r0, now.day);
+          if (t0 !== null) items.push({ id: String(r.id) + '-h', t: t0, label: r.label || 'Rappel', r: r0, kind: 'rem' });
+        }
       }
       const md = row.meds || {}, taken = (md.medLog || {})[now.day] || {};
       for (const m of (Array.isArray(md.meds) ? md.meds : [])) {
