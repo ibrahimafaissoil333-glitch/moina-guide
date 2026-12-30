@@ -1,14 +1,6 @@
 {
   "rewrites": [
     {
-      "source": "/(README\\.md|requirements\\.txt|\\.python-version|\\.gitignore|vercel\\.json)",
-      "destination": "/404"
-    },
-    {
-      "source": "/backend/(.*)",
-      "destination": "/404"
-    },
-    {
       "source": "/api/(.*)",
       "destination": "/api/index"
     }
@@ -66,5 +58,6 @@
       "includeFiles": "backend/**",
       "maxDuration": 30
     }
-  }
+  },
+  "outputDirectory": "public"
 }

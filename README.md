@@ -1,57 +1,97 @@
 # Moina-guide
 
-Application de préparation à la maternité et à l'arrivée de bébé : liste d'affaires avec photos,
-planning et rappels qui sonnent, médicaments, historique en PDF, guide, espace administrateur et mode payant.
+[![Tests](https://github.com/ibrahimafaissoil333-glitch/moina-guide/actions/workflows/tests.yml/badge.svg)](https://github.com/ibrahimafaissoil333-glitch/moina-guide/actions/workflows/tests.yml)
 
-## Hébergement
+**[moina-guide.fr](https://moina-guide.fr)**: an installable web app (PWA) that helps prepare for a birth and a baby's arrival:
+maternity bag with photos, pregnancy appointments, the mother's medicines, baby care, and reminders that ring
+on the phone until they are stopped. It also helps follow the care of an elderly or sick relative.
 
-- **Vercel** : héberge l'application (`index.html`) et les fonctions serveur (`api/`).
-- **Neon** (PostgreSQL, Europe) : comptes, données de chaque personne, réglages de l'application, paiements.
-- **GitHub** : chaque envoi sur `main` est publié automatiquement par Vercel.
+> The app's interface is in French; this README is in English for reviewers.
 
-## Variables d'environnement (Vercel → Settings → Environment Variables)
+## Stack
 
-| Nom | Rôle |
+| Layer | Technology |
 |---|---|
-| `DATABASE_URL` | Connexion à la base Neon |
-| `SESSION_SECRET` | Clé qui signe les sessions de connexion |
-| `ADMIN_CODE` | Code administrateur de départ (à changer depuis l'administration) |
-| `RECOVERY_CODE` | Code de secours pour « Code oublié ? » |
+| Front end | Single-page PWA in vanilla JavaScript (`public/index.html`), service worker (`public/sw.js`), installable on iPhone and Android |
+| API | **Python 3.12 · Django 5.2**, served as a Vercel serverless function (`api/index.py` → WSGI) |
+| Database | **PostgreSQL on Neon** (Frankfurt region), accessed through the Django ORM |
+| Notifications | Web Push (VAPID) with `pywebpush`; e-mails through the Brevo API |
+| Scheduling | `GET /api/cron` called every minute by an external cron |
+| CI | GitHub Actions: ruff + `manage.py check` + pytest against a real PostgreSQL 16 |
 
-## Fonctions serveur
+```
+Phone / browser (PWA) ──HTTPS──▶ Vercel ──▶ static files (index.html, sw.js, icons)
+                                       └──▶ /api/*  ──▶ Django (api/index.py) ──▶ Neon PostgreSQL
+cron-job.org ──every minute──▶ /api/cron ──▶ Web Push to the phones + Brevo e-mail
+```
 
-- `api/auth` : inscription, connexion, profil, changement de mot de passe
-- `api/state` : sauvegarde des données de chaque compte (liste, photos, rappels, médicaments, historique)
-- `api/config` : réglages de l'application (lecture publique, écriture admin)
-- `api/admin` : code admin, comptes, encaissements
-- `api/payments` : paiement déclaré par un client, à valider par l'admin
+## Project layout
 
-## Base de données (Neon)
+```
+backend/
+  moina/        settings, URLs, WSGI
+  core/         shared code: password hashing, signed tokens, rate limiting, e-mail, JSON/CORS layer
+  accounts/     sign-up, login, profile, password reset by e-mail      → /api/auth
+  userdata/     each account's data (lists, photos, reminders, meds)   → /api/state
+  appconfig/    public app settings + admin area                       → /api/config, /api/admin
+  payments/     payments declared by users, validated by the admin     → /api/payments
+  reminders/    push subscriptions, due-reminder logic, cron           → /api/push, /api/cron
+api/index.py    Vercel entry point
+public/         the PWA (front end), served as static files by Vercel
+```
 
-Tables : `users`, `user_state`, `app_config`, `payments`, `reminder_sent`, `push_subs`, `pw_reset`, `rate_limit`.
+## Notable design choices
 
-## Mot de passe oublié
+- **Migration without data loss.** The API was first written in Node.js. The Django rewrite keeps the same URLs and
+  JSON contract, so the front end did not change. It also reads the existing password hashes
+  (`scrypt$salt$key`) and session tokens (HMAC-SHA256). Tests check both against values produced by the old
+  Node.js code (`core/tests.py`).
+- **Existing schema.** The tables already lived in Neon, so models are `managed = False` in production (Django never
+  alters them). In tests, `MOINA_MANAGE_TABLES=1` lets Django create them in an empty database.
+- **Pure scheduling logic.** `reminders/schedule.py` decides which reminders are due (advance notice, daily
+  reminders, medicine times) without touching the database, which makes it unit-testable.
+- **Security.**
+  - Rate limiting is stored in PostgreSQL, with one atomic `INSERT … ON CONFLICT` per attempt. It covers login,
+    sign-up, password reset, and the admin code (blocked for 30 min after 8 failures).
+  - Password-reset links work once and expire after 1 hour; only their SHA-256 hash is stored.
+  - CORS is limited to the site's own domains.
+  - Security headers (CSP, HSTS, X-Frame-Options…) are set in `vercel.json`.
+  - There are no secrets in the code: everything comes from environment variables.
+- **Reminders ring until stopped.** Each send is recorded in `reminder_sent`. The notification repeats at the
+  chosen interval (for up to 3 h) until it is acknowledged, either from the notification itself through an
+  HMAC-signed link or from the app.
 
-`POST /api/auth?action=forgot` envoie un e-mail Moina (Brevo) avec un lien valable 1 heure, utilisable une seule fois
-(table `pw_reset`, seul le haché du jeton est stocké). Le lien ouvre « Nouveau mot de passe » sur le site.
+## Running locally
 
-## Sécurité
+```bash
+cd backend
+pip install -r requirements-dev.txt
+# tests: needs a local PostgreSQL
+TEST_DATABASE_URL=postgres://postgres@localhost:5432/moina_test pytest
+# the whole app (PWA + API) on http://localhost:8000, with an empty local database
+export DATABASE_URL=postgres://postgres@localhost:5432/moina MOINA_MANAGE_TABLES=1 DJANGO_DEBUG=1 SESSION_SECRET=dev
+python manage.py migrate --run-syncdb && python manage.py runserver
+```
 
-Limitation des essais (table `rate_limit`) sur la connexion, l'inscription, le mot de passe oublié et le code admin ;
-en-têtes de sécurité dans `vercel.json` ; aucun code secret dans le code source.
+## Environment variables
 
-## E-mails des rappels
+| Name | Purpose |
+|---|---|
+| `DATABASE_URL` | Neon connection string |
+| `SESSION_SECRET` | Signs session tokens and reminder-stop links |
+| `ADMIN_CODE` / `RECOVERY_CODE` | Initial admin code and recovery code (the admin code can then be changed from the app; stored hashed) |
+| `BREVO_API_KEY`, `MAIL_FROM_EMAIL` | E-mail sending |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push |
 
-Un rappel peut avoir un e-mail « à prévenir ». `GET /api/cron` (à appeler chaque minute par un service
-de cron externe, ex. cron-job.org) envoie les e-mails des rappels arrivés à l'heure (heure de Paris),
-une seule fois par jour et par rappel (table `reminder_sent`). Variables : `RESEND_API_KEY` (secrète),
-`MAIL_FROM` (facultatif, défaut `Moina <rappels@moina-guide.fr>`, domaine à vérifier dans Resend).
+## API
 
-## Notifications de l'application
-
-Web Push (service worker `sw.js`, abonnements dans `push_subs`, clés `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`).
-`/api/cron` (chaque minute) envoie la notification des rappels et médicaments à l'heure (ou « … avant »),
-la répète selon les réglages de sonnerie (nombre de fois / intervalle) jusqu'à ce qu'on la touche ou qu'on
-arrête la sonnerie (`/api/push?action=ack`). L'e-mail de la personne à prévenir part une seule fois.
-E-mail : `BREVO_API_KEY` (+ `MAIL_FROM_EMAIL`) ou `RESEND_API_KEY` (+ `MAIL_FROM`).
-Sur iPhone, les notifications demandent que Moina soit ajoutée à l'écran d'accueil.
+| Route | Methods | Description |
+|---|---|---|
+| `/api/auth?action=signup\|login\|forgot\|recover` | POST | Accounts and password reset |
+| `/api/auth` | GET, PATCH | Logged-in profile, password change |
+| `/api/state` | GET, PUT | The account's data |
+| `/api/config` | GET, PUT (admin) | App settings |
+| `/api/admin?action=…` | GET, POST, PATCH, DELETE | Admin: accounts, payments, admin code |
+| `/api/payments` | GET, POST | Payments declared by the user |
+| `/api/push` | GET, POST, DELETE · `?action=ack` | Push subscriptions, stopping a reminder |
+| `/api/cron` | GET | Sends due reminders (at most one run every 20 s) |
