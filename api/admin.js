@@ -1,5 +1,5 @@
 // Espace administrateur : vérification du code, comptes, encaissements.
-const { sql, send, readBody, hashPassword, adminCodeOk, publicUser, cors } = require('./_lib');
+const { tooMany, sql, send, readBody, hashPassword, adminCodeOk, publicUser, cors } = require('./_lib');
 
 function nextUntil(current, plan) {
   if (plan === 'unique') return null;
@@ -14,12 +14,13 @@ module.exports = async (req, res) => {
   const action = (req.query && req.query.action) || '';
   try {
     if (action === 'reset' && req.method === 'POST') {
+      if (await tooMany(req, 'adm-reset', 5, 60)) return send(res, 429, { error: 'Trop d\'essais. Réessayez dans une heure.' });
       const b = await readBody(req);
       const rk = String(b.recovery || '').trim().toUpperCase().replace(/\s+/g, '');
       const env = String(process.env.RECOVERY_CODE || '').toUpperCase().replace(/\s+/g, '');
       if (!env || rk !== env) return send(res, 403, { error: 'Code de secours incorrect.' });
       const c = String(b.code || '');
-      if (c.length < 6) return send(res, 400, { error: '6 caractères minimum.' });
+      if (c.length < 8) return send(res, 400, { error: '8 caractères minimum.' });
       await sql`INSERT INTO app_config (key, value) VALUES ('admin_code_hash', ${JSON.stringify(hashPassword(c))}::jsonb)
         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
       return send(res, 200, { ok: true });
@@ -29,7 +30,7 @@ module.exports = async (req, res) => {
     if (action === 'code' && req.method === 'POST') {
       const b = await readBody(req);
       const c = String(b.code || '');
-      if (c.length < 6) return send(res, 400, { error: '6 caractères minimum.' });
+      if (c.length < 8) return send(res, 400, { error: '8 caractères minimum.' });
       await sql`INSERT INTO app_config (key, value) VALUES ('admin_code_hash', ${JSON.stringify(hashPassword(c))}::jsonb)
         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
       return send(res, 200, { ok: true });

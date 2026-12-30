@@ -79,6 +79,10 @@ function alertMin(r, day) {
 
 module.exports = async (req, res) => {
   try {
+    // Protection : au plus un passage toutes les 20 secondes, même si quelqu'un appelle l'adresse en boucle.
+    const gate = await sql`INSERT INTO rate_limit (k, n, since) VALUES ('cron', 1, now())
+      ON CONFLICT (k) DO UPDATE SET since = now(), n = rate_limit.n + 1 WHERE rate_limit.since < now() - interval '20 seconds' RETURNING k`;
+    if (!gate.length) return send(res, 200, { ok: true, skipped: true });
     const now = parisNow(), WINDOW = 5;
     const rows = await sql`SELECT u.id, u.first_name, s.data->'proto'->'reminders' AS rems, s.data->'proto'->'settings' AS st, s.data->'meds' AS meds FROM user_state s JOIN users u ON u.id = s.user_id WHERE NOT u.blocked`;
     const out = [];
