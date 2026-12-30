@@ -558,24 +558,23 @@ function histEntries(filter,period){
  out.forEach(function(x){if(!x.key)x.key='d|'+x.d.getTime()+'|'+x.text;});
  out=out.filter(function(x){return S.histHidden.indexOf(x.key)<0&&x.type!=='Ma liste';});
  if(period!=='all'){var lim=new Date(TODAY);lim.setDate(lim.getDate()-(+period)+1);out=out.filter(function(x){return x.d>=lim;});}
- if(filter&&filter!=='Tout')out=out.filter(function(x){return x.type===filter;});
+ if(Array.isArray(filter))out=out.filter(function(x){return filter.indexOf(x.type)>=0;});else if(filter&&filter!=='Tout')out=out.filter(function(x){return x.type===filter;});
  out=out.filter(function(x){return x.d<=now;});
  out.sort(function(a,b){return b.d-a.d;});
  return out;
 }
 function vHist(){
- var list=histEntries(S.histFilter,S.histPeriod),groups=[],cur=null;
- list.forEach(function(x){var k=iso(x.d);if(!cur||cur.k!==k){cur={k:k,items:[]};groups.push(cur);}cur.items.push(x);});
- var f=['Tout','Planning','Rappels','Médicaments'].map(function(x){return '<button class="chip'+(S.histFilter===x?' on':'')+'" style="background:'+(S.histFilter===x?'#24163A':'#fff')+'" data-a="histF" data-v="'+x+'">'+x+'</button>';}).join('');
+ if(!S.histSel)S.histSel=['Planning','Rappels','Médicaments'];
  var per=[['7','7 jours'],['30','30 jours'],['all','Tout']].map(function(x){return '<button class="chip'+(S.histPeriod===x[0]?' on':'')+'" style="background:'+(S.histPeriod===x[0]?'#24163A':'#fff')+'" data-a="histP" data-v="'+x[0]+'">'+x[1]+'</button>';}).join('');
  var allP=histEntries('Tout',S.histPeriod),cnt={};allP.forEach(function(x){cnt[x.type]=(cnt[x.type]||0)+1;});
- var cats=[['Tout',"Tout l'historique",'Tout ce qui s\'est passé, toutes catégories',I.list,'#24163A','#fff'],['Planning','Planning','Sorties, rendez-vous, visites',I.cal,'#FFE1D9','#24163A'],['Rappels','Rappels','Biberon, repas, couche, sieste, rendez-vous…',I.bell,'#EAE4FF','#24163A'],['Médicaments','Médicaments','Prises, heures, médicaments ajoutés',I.pill,'#E3DBFF','#24163A']];
- var pdfBox='<div class="card v8" style="padding:14px"><span class="h8 h"><span class="ib" style="width:40px;height:40px;border-radius:13px;background:#24163A">'+svg(I.pdf,'#fff',20,2)+'</span><span class="grow"><span class="disp t18" style="display:block">Télécharger en PDF</span><span class="s12 mut">'+({'7':'7 derniers jours','30':'30 derniers jours','all':'Depuis le début'})[S.histPeriod]+' · touchez pour voir, supprimer ou télécharger</span></span></span>'+
-  cats.map(function(c){var n=c[0]==='Tout'?allP.length:(cnt[c[0]]||0);return '<button class="h" style="width:100%;text-align:left;border-radius:18px;padding:10px 12px;background:'+(c[0]==='Tout'?'#24163A':'#F7F4FF')+';color:'+(c[0]==='Tout'?'#fff':'#24163A')+'" data-a="histPrev" data-v="'+c[0]+'"><span class="ib" style="width:40px;height:40px;border-radius:13px;background:'+(c[0]==='Tout'?'rgba(255,255,255,.14)':c[4])+'">'+svg(c[3],c[0]==='Tout'?'#fff':'#24163A',20)+'</span><span class="grow"><span class="b" style="display:block;font-size:14.5px">'+c[1]+' · '+n+'</span><span class="s12" style="opacity:.75">'+c[2]+'</span></span>'+svg(I.next,c[0]==='Tout'?'#fff':'#24163A',20,2.2)+'</button>';}).join('')+'</div>';
- var todayIso=iso(TODAY),yIso=(function(){var d=new Date(TODAY);d.setDate(d.getDate()-1);return iso(d);})();
- var body=groups.length?groups.map(function(g){var lbl=g.k===todayIso?"Aujourd'hui":(g.k===yIso?'Hier':longDate(g.k));return '<div class="card v8" style="padding:14px"><span class="disp t16" style="display:block">'+lbl+'</span>'+g.items.map(function(x){var c=HCOL[x.type]||['#F3F0FB','#24163A'];return '<div class="h" style="align-items:flex-start;padding:8px 0;border-top:1px solid #F0ECFA"><span class="xb s14 ns" style="width:46px">'+pad2(x.d.getHours())+':'+pad2(x.d.getMinutes())+'</span><span class="grow"><span class="s14" style="display:block;font-weight:600;line-height:1.35">'+esc(x.text)+'</span><span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:'+c[0]+';color:'+c[1]+'">'+x.type+'</span></span><button class="ib" style="width:34px;height:34px;flex-shrink:0;background:#F7F4FF" data-a="histDel" data-v="'+esc(x.key)+'" aria-label="Supprimer de l\'historique">'+svg(I.x,'#8A7F9C',14,2.4)+'</button></div>';}).join('')+'</div>';}).join(''):'<p class="s14 mut">Rien dans l\'historique pour cette période.</p>';
- return '<div class="card v10" style="padding:14px"><span class="s13 lh mut" style="display:block">Tout ce qui a été fait et modifié : sorties, rappels, médicaments. Choisissez la période :</span><div class="wrap">'+per+'</div>'+
- '</div>'+pdfBox;
+ var cats=[['Planning','Sorties, rendez-vous, visites',I.cal,'#FFE1D9'],['Rappels','Biberon, repas, couche, sieste…',I.bell,'#EAE4FF'],['Médicaments','Prises, heures, changements',I.pill,'#E3DBFF']];
+ var nSel=0;S.histSel.forEach(function(c){nSel+=cnt[c]||0;});
+ var rows=cats.map(function(c){var on=S.histSel.indexOf(c[0])>=0,n=cnt[c[0]]||0;
+  return '<div class="h" style="border-radius:18px;background:#F7F4FF;padding:6px 6px 6px 4px">'+
+   '<button data-a="histSel" data-v="'+c[0]+'" role="checkbox" aria-checked="'+on+'" aria-label="Choisir '+c[0]+' pour le téléchargement" style="width:48px;height:48px;flex-shrink:0;display:flex;align-items:center;justify-content:center"><span style="width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:'+(on?'#24163A':'#fff')+';box-shadow:inset 0 0 0 2px '+(on?'#24163A':'#CFC6E3')+'">'+(on?svg(I.check,'#fff',15,3):'')+'</span></button>'+
+   '<button class="h grow" style="text-align:left;padding:6px 6px 6px 0" data-a="histPrev" data-v="'+c[0]+'"><span class="ib" style="width:40px;height:40px;border-radius:13px;background:'+c[3]+'">'+svg(c[2],'#24163A',20)+'</span><span class="grow"><span class="b" style="display:block;font-size:14.5px">'+c[0]+' · '+n+'</span><span class="s12 mut">'+c[1]+'</span></span>'+svg(I.next,'#24163A',20,2.2)+'</button></div>';}).join('');
+ return '<div class="card v10" style="padding:14px"><div class="wrap">'+per+'</div>'+rows+
+  '<button class="btn h" style="justify-content:center;margin-top:4px'+(nSel?'':';opacity:.5')+'"'+(nSel?'':' disabled')+' data-a="histPdfSel">'+svg(I.down,'#fff',18,2.4)+'<span style="margin-left:8px">Télécharger'+(S.histSel.length===3?' tout':' la sélection')+'</span></button></div>';
 }
 function vHistPrev(){
  var cat=S.prevCat||'Tout',list=histEntries(cat,S.histPeriod),cnt={};list.forEach(function(x){cnt[x.type]=(cnt[x.type]||0)+1;});
@@ -586,10 +585,10 @@ function vHistPrev(){
   rows+='<div class="h" style="align-items:flex-start;padding:9px 0;border-bottom:1px solid #F0ECFA"><span class="xb s13 ns" style="width:44px">'+pad2(x.d.getHours())+':'+pad2(x.d.getMinutes())+'</span><span class="grow s13" style="font-weight:600;line-height:1.4">'+esc(x.text)+'</span><span class="ns" style="padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:'+c[0]+';color:'+c[1]+'">'+x.type+'</span><button class="ib" style="width:32px;height:32px;flex-shrink:0;margin-left:6px;background:#F7F4FF" data-a="histDel" data-v="'+esc(x.key)+'" aria-label="Supprimer de l\'historique">'+svg(I.x,'#8A7F9C',13,2.4)+'</button></div>';});
  var per2=[['7','7 jours'],['30','30 jours'],['all','Tout']].map(function(x){return '<button class="chip'+(S.histPeriod===x[0]?' on':'')+'" style="background:'+(S.histPeriod===x[0]?'#24163A':'#fff')+'" data-a="histP" data-v="'+x[0]+'">'+x[1]+'</button>';}).join('');
  var catChips=['Tout','Planning','Rappels','Médicaments','Ma liste'].map(function(x){return '<button class="chip'+(cat===x?' on':'')+'" style="background:'+(cat===x?'#24163A':'#fff')+'" data-a="histPrev" data-v="'+x+'">'+x+'</button>';}).join('');
- return '<div class="screen">'+header('Aperçu avant téléchargement')+'<div class="scroll v12" style="padding:0 16px 24px">'+
- '<article style="background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 12px 30px -20px rgba(36,22,58,.45)"><div class="h" style="background:#24163A;color:#fff;padding:14px 16px"><img src="'+img('logo')+'" width="40" height="40" style="border-radius:50%" alt=""><span class="grow"><span class="disp t18" style="display:block">'+title+'</span><span style="font-size:11.5px;opacity:.8">Moina-guide · '+per+' · au '+longDate(iso(new Date()))+'</span></span></div>'+
+ return '<div class="screen">'+header(cat==='Tout'?'Historique':cat)+'<div class="scroll v12" style="padding:0 16px 24px">'+
+ '<article style="background:#fff;border-radius:20px;overflow:hidden">'+
  '<div style="padding:12px 16px 18px"><p class="s12 mut">'+list.length+' action(s)'+(Object.keys(cnt).length?' : '+Object.keys(cnt).map(function(k){return cnt[k]+' '+k.toLowerCase();}).join(', '):'')+'.</p>'+(rows||'<p class="s14 mut" style="margin-top:12px">Rien dans l\'historique pour cette période.</p>')+'</div></article></div>'+
- '<div class="h8 h" style="padding:10px 16px calc(16px + env(safe-area-inset-bottom));flex-shrink:0;background:var(--bg)"><button class="btn light" style="flex:1;height:54px;font-size:15px" data-a="closeView">Retour</button><button class="btn h" style="flex:1.6;height:54px;font-size:15px;justify-content:center"'+(list.length?'':' disabled style="opacity:.5"')+' data-a="pdf" data-v="hist:'+cat+'">'+svg(I.down,'#fff',18,2.4)+'<span style="margin-left:8px">Télécharger le PDF</span></button></div></div>';
+ '<div class="h8 h" style="padding:10px 16px calc(16px + env(safe-area-inset-bottom));flex-shrink:0;background:var(--bg)"><button class="btn light" style="flex:1;height:54px;font-size:15px" data-a="closeView">Retour</button></div></div>';
 }
 function longDate(s){var d=parse(s);return cap(DAYS[d.getDay()])+' '+d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();}
 function medDoses(day){var log=S.medLog[day]||{},out=[];S.meds.forEach(function(m){if(!m.on)return;m.times.forEach(function(t){out.push({m:m,t:t,taken:log[m.id+'|'+t]||''});});});out.sort(function(a,b){return a.t<b.t?-1:1;});return out;}
@@ -619,12 +618,13 @@ function vMeds(){
 }
 function pt(s){return String(s==null?'':s).replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/…/g,'...').replace(/ᵉ/g,'e').replace(/[  ]/g,' ').replace(/[–—−]/g,'-').replace(/œ/g,'oe').replace(/✓/g,'');}
 function makePdf(kind){
+ var HF=S.histFilter,HL=Array.isArray(HF)?HF.join(' + '):HF,HS=Array.isArray(HF)?HF.map(function(x){return ({'Planning':'planning','Rappels':'rappels','Médicaments':'medicaments'})[x]||'';}).join('-'):({'Planning':'planning','Rappels':'rappels','Médicaments':'medicaments','Ma liste':'ma-liste'})[HF];
  var J=window.jspdf&&window.jspdf.jsPDF;
  if(!J){flash("Le PDF n'a pas pu se préparer : vérifiez la connexion internet");return;}
  var doc=new J({unit:'mm',format:'a4'}),W=210,M=16,y=0;
- var titles={achats:'Mes achats',day:'Résumé du jour',meds:'Mes médicaments',rems:'Mes rappels',plan:'Mon planning',list:'Ma liste',allplan:'Tout mon planning',hist:S.histFilter==='Tout'?'Historique complet':'Historique · '+S.histFilter};
+ var titles={achats:'Mes achats',day:'Résumé du jour',meds:'Mes médicaments',rems:'Mes rappels',plan:'Mon planning',list:'Ma liste',allplan:'Tout mon planning',hist:HF==='Tout'?'Historique complet':'Historique · '+HL};
  var perLbl={'7':'7 derniers jours','30':'30 derniers jours','all':'depuis le début'};
- var sub=kind==='day'?longDate(S.selDate):(kind==='hist'?perLbl[S.histPeriod]+(S.histFilter!=='Tout'?' · '+S.histFilter:'')+' · au '+longDate(iso(new Date())):'Au '+longDate(iso(new Date())));
+ var sub=kind==='day'?longDate(S.selDate):(kind==='hist'?perLbl[S.histPeriod]+(HF!=='Tout'?' · '+HL:'')+' · au '+longDate(iso(new Date())):'Au '+longDate(iso(new Date())));
  doc.setFillColor(36,22,58);doc.rect(0,0,W,36,'F');
  try{doc.addImage(IMG.logo,'PNG',M,8,20,20);}catch(e){}
  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(pt(titles[kind]),M+25,17);
@@ -699,7 +699,7 @@ function makePdf(kind){
   else{[['Pour vous, maman',L.m],['Pour bébé',L.b]].forEach(function(g){h2(g[0]);g[1].forEach(function(it){var dt=(S.details[it.id]||[]).join(', '),ph=(S.photos[it.id]||[]);row({main:it.title,sub:(dt?'Détails : '+dt:'')+(ph.length?(dt?' · ':'')+ph.length+' photo(s)'+(ph[0]&&ph[0].note?' : '+ph[0].note:''):''),img:ph[0]?ph[0].src:null,status:S.checked[it.id]?'Prête':'À préparer',ok:!!S.checked[it.id]});});});}
  }
  var n=doc.getNumberOfPages();for(var i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(138,127,156);doc.text(pt('Moina-guide · généré le '+longDate(iso(new Date()))+' · page '+i+'/'+n),W/2,290,{align:'center'});}
- var name='moina-'+({achats:'mes-achats',day:'resume-du-jour',meds:'medicaments',rems:'rappels',plan:'planning',list:'ma-liste',allplan:'tout-le-planning',hist:'historique'+(S.histFilter==='Tout'?'':'-'+({'Planning':'planning','Rappels':'rappels','Médicaments':'medicaments','Ma liste':'ma-liste'})[S.histFilter])})[kind]+'-'+day+'.pdf';
+ var name='moina-'+({achats:'mes-achats',day:'resume-du-jour',meds:'medicaments',rems:'rappels',plan:'planning',list:'ma-liste',allplan:'tout-le-planning',hist:'historique'+(HF==='Tout'?'':'-'+HS)})[kind]+'-'+day+'.pdf';
  try{doc.save(name);flash('PDF téléchargé : '+titles[kind]);}catch(e){try{window.open(doc.output('bloburl'),'_blank');}catch(e2){flash("Impossible d'ouvrir le PDF");}}
 }
 function vMain(){
@@ -1328,6 +1328,8 @@ var A={
  quickAdd:function(){S.tab='list';S.sheet='item';S.draft={};},
  remSeg:function(){S.tab='planning';S.planSeg='rem';},
  histF:function(v){S.histFilter=v;},
+ histSel:function(v){var a=(S.histSel||[]).slice(),i=a.indexOf(v);if(i>=0)a.splice(i,1);else a.push(v);S.histSel=['Planning','Rappels','Médicaments'].filter(function(c){return a.indexOf(c)>=0;});},
+ histPdfSel:function(){var a=S.histSel||[];if(!a.length)return;if(locked('pdf')){S.view='paywall';S.payFrom=null;return;}var keep=S.histFilter;S.histFilter=a.length===3?'Tout':(a.length===1?a[0]:a.slice());makePdf('hist');S.histFilter=keep;return 'skip';},
  histDel:function(v){if(!S._ok)return askConfirm('Supprimer cette ligne de l\'historique ?','histDel',v);if(v.indexOf('h|')===0){var i=-1;S.history.forEach(function(h,k){if(i<0&&'h|'+h.at+'|'+h.text===v)i=k;});if(i>=0)S.history.splice(i,1);}else if(S.histHidden.indexOf(v)<0)S.histHidden.push(v);saveHist();setTimeout(function(){flash('Ligne supprimée');},0);},
  histP:function(v){S.histPeriod=v;},
  histPrev:function(v){S.prevCat=v;S.view='histPrev';var sc=$app.querySelector('.scroll');if(sc)sc.scrollTop=0;},
