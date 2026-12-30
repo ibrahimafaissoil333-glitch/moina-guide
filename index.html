@@ -357,7 +357,6 @@ function startAlarm(r){
   var cur=S.reminders.filter(function(x){return x.id===S.alarm.id;})[0];
   if(cur&&!cur.on){stopRing();S.alarm=null;render();return;}
   var n=S.ringCount+1;
-  if(n>S.settings.repeat){stopRing();S.ringDone=true;render();return;}
   S.ringCount=n;render();playSound(S.settings.sound);
  },3000);
  ringTimer=id;
@@ -386,7 +385,7 @@ function hiddenMine(cat){return catItems(cat).filter(function(it){return S.mine[
 function stats(){var L=lists();var c=function(a){return a.filter(function(x){return S.checked[x.id];}).length;};var md=c(L.m),bd=c(L.b),t=L.m.length+L.b.length;return {md:md,bd:bd,mt:L.m.length,bt:L.b.length,done:md+bd,total:t,pct:t?Math.round((md+bd)/t*100):0};}
 function remMeta(r){return (r.date?shortDate(r.date):'Chaque jour')+(+r.before?' · '+beforeLabel(r.before):'')+(r.who?' · '+r.who+' prévenu(e)':'')+(r.mail?' · e-mail à '+r.mail:'')+(r.on?'':' · en pause');}
 function curSound(){return SOUNDS.filter(function(x){return x.k===S.settings.sound;})[0]||SOUNDS[0];}
-function soundSub(){var s=S.settings;return (s.repeat===1?'1 sonnerie':'Répétée '+s.repeat+' fois')+', toutes les '+s.gap+' · volume '+s.volume+' %'+(s.vibrate?' · vibreur':'');}
+function soundSub(){var s=S.settings;return 'Sonne jusqu\'à ce que vous l\'arrêtiez, toutes les '+s.gap+' · volume '+s.volume+' %'+(s.vibrate?' · vibreur':'');}
 function allBooks(){var E=(typeof AD!=='undefined'&&AD.bookEdits)||{};return BOOKS.map(function(b){var e=E[b.id];if(!e)return b;var c={};for(var k in b){if(b.hasOwnProperty(k))c[k]=b[k];}for(var k2 in e){if(e.hasOwnProperty(k2))c[k2]=e[k2];}return c;}).concat(S.extraBooks).filter(function(b){return !S.removedBooks[b.id];});}
 function evByDate(){var m={};S.events.forEach(function(e){(m[e.date]=m[e.date]||[]).push(e);});S.reminders.forEach(function(r){if(r.date&&!r.evId)(m[r.date]=m[r.date]||[]).push({id:'rem-'+r.id,remId:r.id,date:r.date,time:r.time,label:r.label,remind:true,fromRem:true});});return m;}
 function img(k){return IMG[k]||(k&&String(k).indexOf('data:')===0?k:'');}
@@ -553,7 +552,6 @@ function vNotif(){
  var s=S.settings,v=s.volume;
  var hint=v===0?'Son coupé : seul le vibreur vous prévient.':(v<=30?'Volume doux, pour ne pas réveiller bébé.':(v>=80?'Volume fort.':'Volume moyen.'));
  var snd=SOUNDS.map(function(x){var on=s.sound===x.k;return '<div class="h" style="border-radius:16px;background:'+(on?'#EFEAFF':'transparent')+'"><button class="h grow" role="radio" aria-checked="'+on+'" style="min-height:60px;padding:10px;text-align:left" data-a="sound" data-v="'+x.k+'"><span style="width:22px;height:22px;border-radius:50%;border:2px solid '+(on?'#24163A':'#CFC6E3')+';display:flex;align-items:center;justify-content:center;flex-shrink:0"><span style="width:10px;height:10px;border-radius:50%;background:'+(on?'#24163A':'transparent')+'"></span></span><span class="grow"><span class="b" style="display:block;font-size:14.5px">'+x.label+'</span><span class="s12 mut">'+x.sub+'</span></span></button><button class="ib" style="background:var(--soft);margin-right:6px" data-a="preview" data-v="'+x.k+'" aria-label="Écouter : '+x.label+'"><svg width="16" height="16" viewBox="0 0 24 24" fill="#24163A" aria-hidden="true"><path d="'+I.play+'"/></svg></button></div>';}).join('');
- var rep=[1,3,5,10].map(function(n){return chip(n===1?'1 fois':n+' fois',s.repeat===n,'repeat',n);}).join('');
  var gap=['30 s','1 min','2 min','5 min'].map(function(g){return chip(g,s.gap===g,'gap',g);}).join('');
  function tg(k,label,sub){return '<button class="h" role="switch" aria-checked="'+!!s[k]+'" style="width:100%;min-height:60px;padding:10px 16px;text-align:left;border-bottom:1px solid #F0ECFA" data-a="setTg" data-v="'+k+'"><span class="grow"><span class="b" style="display:block;font-size:14.5px">'+label+'</span><span class="s12 mut">'+sub+'</span></span>'+sw(!!s[k])+'</button>';}
  return '<div class="screen">'+header('Sonnerie et notifications')+'<div class="scroll v" style="padding:0 16px 32px">'+
@@ -561,7 +559,7 @@ function vNotif(){
  '<div class="h" style="align-items:flex-start;background:#EAE4FF;border-radius:24px;padding:16px"><span class="ib" style="border-radius:14px">'+svg(I.phone,'#4B2FB0')+'</span><span class="s13 lh" style="color:#3B2E52">Moina utilise les sons de votre téléphone. Les boutons de volume du téléphone montent ou baissent aussi la sonnerie.</span></div>'+
  '<div class="card v12" style="border-radius:24px"><div class="h sb" style="align-items:baseline"><span class="xb s14">Volume de la sonnerie</span><span class="disp t18" style="color:var(--vio)" data-volpct>'+v+' %</span></div><div class="h"><button class="ib" style="width:48px;height:48px;background:var(--soft)" data-a="vol" data-v="-10" aria-label="Baisser le volume">'+svg(I.volDown,null,22,2)+'</button><input type="range" min="0" max="100" step="5" value="'+v+'" data-range aria-label="Volume de la sonnerie" class="grow"><button class="ib" style="width:48px;height:48px;background:#24163A;color:#fff" data-a="vol" data-v="10" aria-label="Monter le volume">'+svg(I.volUp,null,22,2)+'</button></div><span class="s12 lh mut" data-volhint>'+hint+'</span></div>'+
  '<div class="card" style="padding:8px;border-radius:24px"><span class="xb s14" style="display:block;padding:10px 10px 6px">Son de l\'alerte</span>'+snd+'</div>'+
- '<div class="card v12" style="border-radius:24px"><span class="xb s14" style="display:block">Répéter la sonnerie</span><div class="wrap">'+rep+'</div><span class="xb s14" style="display:block">Entre chaque sonnerie</span><div class="wrap">'+gap+'</div><span class="s12 lh mut" style="display:block">La sonnerie recommence jusqu\'à ce que vous touchiez « Arrêter », ou jusqu\'à ce que le rappel soit désactivé.</span></div>'+
+ '<div class="card v12" style="border-radius:24px"><span class="xb s14" style="display:block">Entre chaque sonnerie</span><div class="wrap">'+gap+'</div><span class="s12 lh mut" style="display:block">La sonnerie recommence jusqu\'à ce que vous touchiez « Arrêter » (ou la notification), ou jusqu\'à ce que le rappel soit désactivé.</span></div>'+
  '<div class="card" style="padding:0;overflow:hidden;border-radius:24px">'+tg('vibrate','Vibreur','Vibre en même temps que la sonnerie')+tg('lock',"Afficher sur l'écran verrouillé",'Voir le rappel sans déverrouiller le téléphone')+'</div>'+
  '<button class="btn" data-a="testAlarm">Tester l\'alerte</button></div></div>';
 }
@@ -704,7 +702,7 @@ function makePdf(kind){
   h2('Rappels programmés');var all=S.reminders.slice().sort(function(a,b){return a.time<b.time?-1:1;});
   if(all.length)all.forEach(function(r){row({left:r.time,main:r.label,sub:remMeta(r),status:r.on?'Actif':'En pause',ok:r.on});});else para('Aucun rappel.');
   if(S.meds.length){h2('Heures des médicaments');S.meds.forEach(function(m){row({main:m.name,sub:m.dose+' · '+m.times.join(', '),status:m.on?'Actif':'En pause',ok:m.on});});}
-  var s=S.settings;para('Sonnerie : '+curSound().label+' · volume '+s.volume+' % · répétée '+s.repeat+' fois, toutes les '+s.gap+'.');
+  var s=S.settings;para('Sonnerie : '+curSound().label+' · volume '+s.volume+' % · sonne jusqu\'à l\'arrêt, toutes les '+s.gap+'.');
  }
  if(kind==='achats'){
   var LA=lists(),T=0;[['Pour vous, maman',LA.m],['Pour bébé',LA.b]].forEach(function(g){var its=g[1].filter(function(it){return (S.photos[it.id]||[]).length||(S.details[it.id]||[]).length;});
@@ -789,7 +787,7 @@ function vSheets(){
  }
  if(S.alarm){
   var a=S.alarm,v=S.settings.volume;
-  var status=S.ringDone?'Sonnerie terminée ('+S.settings.repeat+' fois)':'Sonne · '+S.ringCount+' sur '+S.settings.repeat+' · '+curSound().label;
+  var status=S.ringDone?'Sonnerie terminée':'Sonne jusqu\'à l\'arrêt · '+curSound().label;
   o+='<div class="over" style="background:rgba(36,22,58,.7);padding:12px 12px calc(12px + env(safe-area-inset-bottom));z-index:30"><div role="alertdialog" aria-labelledby="al-t" class="v12" style="background:#fff;border-radius:32px;padding:24px 20px 20px;text-align:center">'+
   '<span style="width:84px;height:84px;border-radius:50%;background:'+(S.ringDone?'#E3DBFF':'#FF7A63')+';display:flex;align-items:center;justify-content:center;margin:0 auto">'+svg(I.bell,'#24163A',40,2)+'</span><span style="display:block;font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#6B4BD8">'+esc(a.time)+' · '+(a.date?shortDate(a.date):'Chaque jour')+'</span><h2 id="al-t" class="disp" style="font-size:34px">C\'est l\'heure !</h2><p class="mut" style="font-size:16px">'+esc(a.label)+'</p>'+
   '<span role="status" style="display:inline-block;padding:8px 14px;border-radius:999px;background:'+(S.ringDone?'#F3F0FB':'#EAE4FF')+';font-size:13px;font-weight:700">'+esc(status)+'</span>'+(a.who?'<span style="display:block;padding:8px 14px;border-radius:999px;background:#EFEAFF;font-size:13px;font-weight:700;color:#4B2FB0">'+esc(a.who)+' a été prévenue par e-mail</span>':'')+

@@ -83,7 +83,7 @@ module.exports = async (req, res) => {
     const rows = await sql`SELECT u.id, u.first_name, s.data->'proto'->'reminders' AS rems, s.data->'proto'->'settings' AS st, s.data->'meds' AS meds FROM user_state s JOIN users u ON u.id = s.user_id WHERE NOT u.blocked`;
     const out = [];
     for (const row of rows) {
-      const set = row.st || {}, repeat = Math.max(1, Math.min(10, +set.repeat || 5)), gap = GAPS[set.gap] || 1;
+      const set = row.st || {}, gap = GAPS[set.gap] || 1, repeat = Math.ceil(180 / gap); // sonne jusqu'à l'arrêt (sécurité : 3 h max si personne ne répond)
       const items = [];
       for (const r of (Array.isArray(row.rems) ? row.rems : [])) {
         if (!r || !r.on || !/^\d{2}:\d{2}$/.test(r.time || '')) continue;
