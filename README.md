@@ -28,23 +28,17 @@ planning et rappels qui sonnent, médicaments, historique en PDF, guide, espace 
 
 ## Base de données (Neon)
 
-Tables : `users`, `user_state`, `app_config`, `payments`.
+Tables : `users`, `user_state`, `app_config`, `payments`, `reminder_sent`, `push_subs`, `pw_reset`, `rate_limit`.
 
-## Anciens comptes Supabase
+## Mot de passe oublié
 
-Variables optionnelles `SUPABASE_URL` et `SUPABASE_ANON_KEY` (clé publique). Quand une personne se connecte
-avec un e-mail inconnu ici, son mot de passe est vérifié une fois auprès de l'ancien projet Supabase ;
-si c'est bon, le compte est recréé dans Neon avec le même e-mail et le même mot de passe, et ses données (table `user_data` : cases cochées, produits ajoutés, photos, rappels) sont converties au nouveau format.
-Une fois tous les anciens comptes reconnectés, on peut supprimer le projet Supabase et ces deux variables.
+`POST /api/auth?action=forgot` envoie un e-mail Moina (Brevo) avec un lien valable 1 heure, utilisable une seule fois
+(table `pw_reset`, seul le haché du jeton est stocké). Le lien ouvre « Nouveau mot de passe » sur le site.
 
-## Mot de passe oublié (anciens comptes)
+## Sécurité
 
-« Mot de passe oublié » demande à l'ancien projet Supabase d'envoyer son e-mail, avec un lien qui revient sur le
-nouveau site (`#access_token=…&type=recovery`). Le nouveau site affiche alors « Nouveau mot de passe » : la personne
-le choisit sans l'ancien, son compte Neon est créé ou mis à jour, et ses données sont reprises.
-Dans Supabase → Authentication → URL Configuration, ajouter dans « Redirect URLs » : `https://moina-guide.fr/**`
-et `https://moina-guide.vercel.app/**`.
-Pour les comptes créés directement sur le nouveau site, il faudra un service d'envoi d'e-mails (ex. Resend).
+Limitation des essais (table `rate_limit`) sur la connexion, l'inscription, le mot de passe oublié et le code admin ;
+en-têtes de sécurité dans `vercel.json` ; aucun code secret dans le code source.
 
 ## E-mails des rappels
 
