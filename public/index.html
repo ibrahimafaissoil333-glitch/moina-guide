@@ -608,7 +608,7 @@ function vPassword(){
 }
 var HCOL={'Administration':['#EAE4FF','#4B2FB0'],'Médicaments':['#E3DBFF','#3E2591'],'Rappels':['#E3DBFF','#4B2FB0'],'Planning':['#EAE4FF','#4B2FB0'],'Ma liste':['#EFEAFF','#4B2FB0']};
 /* types de rappels pour l'historique : un par tuile « Nouveau rappel » */
-function remKinds(){return PRESETS.map(function(p){return p.label;}).concat(['Autre']);}
+function remKinds(){return PRESETS.map(function(p){return p.label;});}
 function remKind(text){var t=String(text||'').toLowerCase(),k='Autre';PRESETS.forEach(function(p){if(k==='Autre'&&(t.indexOf(p.value.toLowerCase())>=0||t.indexOf(p.label.toLowerCase())>=0))k=p.label;});return k;}
 function histKeys(){return ['Planning'].concat(remKinds().map(function(k){return 'Rappels:'+k;}),['Médicaments']);}
 function histName(f){return String(f).indexOf('Rappels:')===0?f.slice(8):f;}
@@ -636,13 +636,13 @@ function vHist(){
  var allP=histEntries('Tout',S.histPeriod),cnt={};allP.forEach(function(x){cnt[x.type]=(cnt[x.type]||0)+1;if(x.sub)cnt[x.type+':'+x.sub]=(cnt[x.type+':'+x.sub]||0)+1;});
  var nSel=0;S.histSel.forEach(function(c){nSel+=cnt[c]||0;});
  var row=function(key,title,sub,icon,bg,n,on,half,small){
-  return '<div class="h" style="border-radius:18px;background:#F7F4FF;padding:'+(small?'2px 6px 2px 4px;margin-left:22px':'6px 6px 6px 4px')+'">'+
+  return '<div class="h" style="border-radius:18px;background:#F7F4FF;padding:6px 6px 6px 4px">'+
    '<button data-a="histSel" data-v="'+key+'" role="checkbox" aria-checked="'+on+'" aria-label="Choisir '+esc(title)+' pour le téléchargement" style="width:48px;height:48px;flex-shrink:0;display:flex;align-items:center;justify-content:center">'+box(on,half)+'</button>'+
-   '<button class="h grow" style="text-align:left;padding:6px 6px 6px 0" data-a="histPrev" data-v="'+key+'"><span class="ib" style="width:'+(small?34:40)+'px;height:'+(small?34:40)+'px;border-radius:12px;background:'+bg+'">'+svg(icon,'#24163A',small?17:20)+'</span><span class="grow"><span class="b" style="display:block;font-size:'+(small?14:14.5)+'px">'+esc(title)+' · '+n+'</span>'+(sub?'<span class="s12 mut">'+sub+'</span>':'')+'</span>'+svg(I.next,'#24163A',small?18:20,2.2)+'</button></div>';};
+   '<button class="h grow" style="text-align:left;padding:6px 6px 6px 0" data-a="histPrev" data-v="'+key+'"><span class="ib" style="width:40px;height:40px;border-radius:13px;background:'+bg+'">'+svg(icon,'#24163A',20)+'</span><span class="grow"><span class="b" style="display:block;font-size:14.5px">'+esc(title)+' · '+n+'</span>'+(sub?'<span class="s12 mut">'+sub+'</span>':'')+'</span>'+svg(I.next,'#24163A',20,2.2)+'</button></div>';};
  var rk=remKinds(),rOn=rk.filter(function(k){return S.histSel.indexOf('Rappels:'+k)>=0;}).length;
  var icons={};PRESETS.forEach(function(p){icons[p.label]=[p.d,p.bg];});
  var rows=row('Planning','Planning','Sorties, rendez-vous, visites',I.cal,'#E3DBFF',cnt['Planning']||0,S.histSel.indexOf('Planning')>=0)+
-  row('Rappels','Rappels','Chaque type se télécharge à part',I.bell,'#EAE4FF',cnt['Rappels']||0,rOn===rk.length,rOn>0&&rOn<rk.length)+
+  row('Rappels','Rappels','Tous les types ci-dessous',I.bell,'#EAE4FF',cnt['Rappels']||0,rOn===rk.length,rOn>0&&rOn<rk.length)+
   rk.map(function(k){var ic=icons[k]||[I.plus,'#EFEAFF'];return row('Rappels:'+k,k,'',ic[0],ic[1],cnt['Rappels:'+k]||0,S.histSel.indexOf('Rappels:'+k)>=0,false,true);}).join('')+
   row('Médicaments','Médicaments','Prises, heures, changements',I.pill,'#E3DBFF',cnt['Médicaments']||0,S.histSel.indexOf('Médicaments')>=0);
  return '<div class="card v10" style="padding:14px">'+per+rows+
