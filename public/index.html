@@ -1680,7 +1680,7 @@ document.addEventListener('submit',function(e){
  }
  if(k==='password'){
   if(val('p1').length<8){done();flash('8 caractères minimum');return;}if(val('p1')!==val('p2')){done();flash('Les deux mots de passe ne sont pas identiques.');return;}
-  api('PATCH','/auth',{password:val('p0'),newPassword:val('p1')}).then(function(){done();S.view=null;render();flash('Mot de passe mis à jour');},fail);return;
+  api('PATCH','/auth',{password:val('p0'),newPassword:val('p1')}).then(function(j){if(j&&j.token)setToken(j.token);done();S.view=null;render();flash('Mot de passe mis à jour');},fail);return;
  }
  if(k==='forgot'){var fe=val('em').toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fe)){done();flash('Adresse e-mail invalide.');return;}
   api('POST','/auth?action=forgot',{email:fe,redirect:location.origin+'/'}).then(function(){done();S.forgotDone=true;render();},function(){done();S.forgotDone=true;render();});return;}

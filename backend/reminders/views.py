@@ -84,6 +84,8 @@ def cron(request):
     if not ratelimit.cron_gate(20):
         return reply(200, {"ok": True, "skipped": True})
     now = paris_now()
+    if now.minute % 60 == 0:  # une fois par heure : ménage des vieux compteurs d'essais
+        ratelimit.cleanup()
     rows = UserState.objects.filter(user__blocked=False).values_list(
         "user_id", "user__first_name", "data__proto__reminders", "data__proto__settings", "data__meds"
     )

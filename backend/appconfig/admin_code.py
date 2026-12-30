@@ -10,6 +10,8 @@ from core.security import check_password, hash_password
 from .models import AppConfig
 
 BUCKET = "adm"
+GLOBAL_KEY = "adm:*"  # toutes adresses confondues : contre les attaques venant de nombreuses adresses
+GLOBAL_LIMIT = 40
 
 
 def _matches(code: str) -> bool:
@@ -25,9 +27,12 @@ def admin_code_ok(request) -> bool:
     code = request.headers.get("X-Admin-Code", "")
     if not code or ratelimit.is_blocked(request, BUCKET):
         return False
+    if ratelimit.is_blocked(request, BUCKET, limit=GLOBAL_LIMIT, key=GLOBAL_KEY):
+        return False
     ok = _matches(code)
     if not ok:
         ratelimit.too_many(request, BUCKET, 8, 30)
+        ratelimit.count(GLOBAL_KEY, GLOBAL_LIMIT, 30)
     return ok
 
 

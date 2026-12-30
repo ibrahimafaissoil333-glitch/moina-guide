@@ -11,7 +11,7 @@ from django.db import transaction
 from core import ratelimit
 from core.http import action_of, api, body_json, now_utc, reply
 from core.mail import send_mail
-from core.security import check_password, hash_password, make_token, random_id
+from core.security import check_password, hash_password, make_token, random_id, waste_time_like_a_check
 
 from .auth import current_user
 from .emails import reset_email
@@ -20,7 +20,10 @@ from .models import PasswordReset, User
 log = logging.getLogger("moina")
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-OK_REDIRECT = re.compile(r"^https://((www\.)?moina-guide\.fr|[a-z0-9-]+\.vercel\.app)/?$")
+# Seules les adresses de Moina peuvent recevoir un lien de réinitialisation (sinon un pirate pourrait le détourner).
+OK_REDIRECT = re.compile(
+    r"^https://((www\.)?moina-guide\.fr|moina-guide\.vercel\.app|moina-guide-[a-z0-9-]+-cm-b19e\.vercel\.app)/?$"
+)
 LIMITS = {"login": 15, "signup": 8, "forgot": 8, "recover": 8}
 SESSION_EXPIRED = "Session expirée. Reconnectez-vous."
 LINK_EXPIRED = "Ce lien a expiré ou a déjà servi. Redemandez un e-mail « Mot de passe oublié »."
@@ -35,7 +38,7 @@ def logged_in(user: User, device=None) -> dict:
     user.last_seen = now_utc()
     user.device = text(device or user.device, 30)
     user.save(update_fields=["last_seen", "device"])
-    return {"token": make_token(user.id), "user": user.public()}
+    return {"token": make_token(user.id, user.pass_hash), "user": user.public()}
 
 
 @api
@@ -78,12 +81,14 @@ def signup(request, b):
         last_name=text(b.get("ln"), 60),
         device=text(b.get("device"), 30),
     )
-    return reply(200, {"token": make_token(user.id), "user": user.public()})
+    return reply(200, {"token": make_token(user.id, user.pass_hash), "user": user.public()})
 
 
 def login(request, b):
     email = text(b.get("email"), 1000).strip().lower()
     user = User.objects.filter(email=email).first()
+    if not user:
+        waste_time_like_a_check(text(b.get("password"), 1000))
     if not user or not check_password(text(b.get("password"), 1000), user.pass_hash):
         return reply(401, {"error": "E-mail ou mot de passe incorrect."})
     ratelimit.clear(request, "auth-login")
@@ -154,4 +159,7 @@ def update_profile(request, me: User, b):
             return reply(400, {"error": "8 caractères minimum."})
         me.pass_hash = hash_password(text(b["newPassword"], 1000))
     me.save(update_fields=["first_name", "last_name", "seen_notice", "pass_hash"])
-    return reply(200, {"user": me.public()})
+    out = {"user": me.public()}
+    if "newPassword" in b:
+        out["token"] = make_token(me.id, me.pass_hash)  # les autres appareils sont déconnectés, pas celui-ci
+    return reply(200, out)

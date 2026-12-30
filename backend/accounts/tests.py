@@ -84,3 +84,39 @@ def test_cors(api):
     assert r.status_code == 204 and r["Access-Control-Allow-Origin"] == "https://moina-guide.fr"
     r = api.call("OPTIONS", "/api/auth", HTTP_ORIGIN="https://pirate.example.com")
     assert "Access-Control-Allow-Origin" not in r
+
+
+def test_reset_link_cannot_point_to_another_site(api, user, no_network):
+    """Attaque : demander un lien pour la victime, qui pointerait vers le site du pirate."""
+    api.post("/api/auth?action=forgot", {"email": user.email, "redirect": "https://site-du-pirate.vercel.app/"})
+    text = no_network["mails"][0][3]
+    assert "site-du-pirate" not in text and "https://moina-guide.fr/#type=recovery" in text
+
+
+def test_password_change_logs_out_other_devices(api, user):
+    phone = api.post("/api/auth?action=login", {"email": user.email, "password": "motdepasse1"}).json_body["token"]
+    laptop = api.post("/api/auth?action=login", {"email": user.email, "password": "motdepasse1"}).json_body["token"]
+    api.token = laptop
+    r = api.patch("/api/auth", {"password": "motdepasse1", "newPassword": "nouveau-mdp-1"})
+    assert r.status_code == 200 and r.json_body["token"]
+    api.token = r.json_body["token"]
+    assert api.get("/api/auth").status_code == 200  # l'appareil qui a changé reste connecté
+    api.token = phone
+    assert api.get("/api/auth").status_code == 401  # les autres sont déconnectés
+
+
+def test_reset_logs_out_everywhere(api, user, no_network):
+    old = api.post("/api/auth?action=login", {"email": user.email, "password": "motdepasse1"}).json_body["token"]
+    api.post("/api/auth?action=forgot", {"email": user.email})
+    token = re.search(r"access_token=(mr_[0-9a-f]{64})", no_network["mails"][0][3]).group(1)
+    assert api.post("/api/auth?action=recover", {"access_token": token, "password": "tout-nouveau"}).status_code == 200
+    api.token = old
+    assert api.get("/api/auth").status_code == 401
+
+
+def test_forged_token_payload_rejected(api, user):
+    import base64
+
+    fake = base64.urlsafe_b64encode(b'{"u":"u-test","e":99999999999999}').rstrip(b"=").decode()
+    api.token = fake + ".signature-inventee"
+    assert api.get("/api/auth").status_code == 401

@@ -78,3 +78,14 @@ def test_next_until():
     assert next_until(future, "mois") == datetime(2099, 2, 28, tzinfo=UTC)
     assert next_until(future, "an") == datetime(2100, 1, 31, tzinfo=UTC)
     assert add_months(datetime(2026, 12, 15, tzinfo=UTC), 1).month == 1
+
+
+def test_admin_code_distributed_attack(api):
+    """Attaque depuis beaucoup d'adresses : au-delà de 40 erreurs en 30 min, l'admin est verrouillé pour tous."""
+    api.admin_code = "mauvais-code"
+    for i in range(41):
+        api.ip = f"10.2.{i}.1"
+        assert api.get("/api/admin?action=check").status_code == 403
+    api.ip = "10.3.3.3"
+    api.admin_code = CODE
+    assert api.get("/api/admin?action=check").status_code == 403
