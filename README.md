@@ -45,3 +45,10 @@ le choisit sans l'ancien, son compte Neon est créé ou mis à jour, et ses donn
 Dans Supabase → Authentication → URL Configuration, ajouter dans « Redirect URLs » : `https://moina-guide.fr/**`
 et `https://moina-guide.vercel.app/**`.
 Pour les comptes créés directement sur le nouveau site, il faudra un service d'envoi d'e-mails (ex. Resend).
+
+## E-mails des rappels
+
+Un rappel peut avoir un e-mail « à prévenir ». `GET /api/cron` (à appeler chaque minute par un service
+de cron externe, ex. cron-job.org) envoie les e-mails des rappels arrivés à l'heure (heure de Paris),
+une seule fois par jour et par rappel (table `reminder_sent`). Variables : `RESEND_API_KEY` (secrète),
+`MAIL_FROM` (facultatif, défaut `Moina <rappels@moina-guide.fr>`, domaine à vérifier dans Resend).
