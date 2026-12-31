@@ -109,6 +109,7 @@ def test_cron_sends_once_then_repeats_until_stopped(api, user, reminder_now, no_
     ReminderSent.objects.filter(rem_id="r1").update(last_at=datetime.now(schedule.PARIS) - timedelta(minutes=2))
     r = api.get("/api/cron").json_body
     assert r["details"] == [{"id": "r1", "repeat": 2, "push": 1}]
+    assert no_network["pushes"][-1][1]["tag"] == "rem-r1-2"  # chaque répétition sonne à nouveau sur iPhone
     assert len(no_network["mails"]) == 1  # l'e-mail n'est jamais renvoyé
 
     ReminderSent.objects.filter(rem_id="r1").update(acked=True, last_at=datetime.now(schedule.PARIS) - timedelta(minutes=2))

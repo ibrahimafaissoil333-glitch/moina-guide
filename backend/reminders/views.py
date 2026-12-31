@@ -116,5 +116,7 @@ def cron(request):
                 ReminderSent.objects.filter(user_id=user_id, rem_id=item.id, day=now.day).update(
                     count=sent.count + 1, last_at=now_utc()
                 )
+                # nouvel identifiant à chaque répétition : sinon l'iPhone remplace la notification sans sonner
+                payload["tag"] = f"{payload['tag']}-{sent.count + 1}"
                 out.append({"id": item.id, "repeat": sent.count + 1, "push": send_push(user_id, payload)})
     return reply(200, {"ok": True, "at": {"day": now.day, "min": now.minute}, "actions": len(out), "details": out})

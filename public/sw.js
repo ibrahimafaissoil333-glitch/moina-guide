@@ -13,6 +13,10 @@ self.addEventListener('push', function (e) {
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   var data = e.notification.data || {}, url = data.url || '/';
+  // effacer aussi les répétitions du même rappel
+  if (data.ack) e.waitUntil(self.registration.getNotifications().then(function (list) {
+    list.forEach(function (n) { if (n.data && n.data.ack && n.data.ack.r === data.ack.r) n.close(); });
+  }));
   var stop = data.ack ? fetch('/api/push?action=ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data.ack) }).catch(function () {}) : Promise.resolve();
   e.waitUntil(stop);
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
