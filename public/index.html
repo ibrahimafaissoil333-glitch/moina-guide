@@ -1601,7 +1601,7 @@ $app.addEventListener('change',function(e){
 /* ---------- version en ligne : comptes, données et réglages sur le serveur (Vercel + Neon) ---------- */
 var ONLINE=false,TOKEN='',API='/api';
 try{TOKEN=localStorage.getItem('moina-token')||'';}catch(e){}
-function setToken(t){TOKEN=t||'';try{if(t)localStorage.setItem('moina-token',t);else localStorage.removeItem('moina-token');}catch(e){}}
+function setToken(t){TOKEN=t||'';try{if(t)localStorage.setItem('moina-token',t);else localStorage.removeItem('moina-token');;if(t){try{setTimeout(pushInit,300);}catch(e){}}}catch(e){}}
 function adminCode(){try{return localStorage.getItem('moina-admincode')||'';}catch(e){return '';}}
 function setAdminCode(c){try{if(c)localStorage.setItem('moina-admincode',c);else localStorage.removeItem('moina-admincode');}catch(e){}}
 function api(method,path,body,admin,codeOverride){
